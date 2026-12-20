@@ -13,7 +13,9 @@ function createPrismaClient(): PrismaClient {
   const pool =
     globalForPrisma.pgPool ??
     new Pool({
-      connectionString: env.DATABASE_URL,
+      // Prefer PgBouncer pooled URL (e.g. Prisma Postgres DATABASE_URL_POOLED) in serverless runtimes;
+      // keep direct DATABASE_URL for Prisma CLI migrations and local dev.
+      connectionString: env.DATABASE_URL_POOLED ?? env.DATABASE_URL,
       max: env.NODE_ENV === "production" ? 10 : 5,
     });
 

@@ -65,6 +65,7 @@ const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   DATABASE_URL: postgresUrlSchema,
+  DATABASE_URL_POOLED: emptyToUndefined(postgresUrlSchema),
   DIRECT_URL: emptyToUndefined(postgresUrlSchema),
   NEXT_PUBLIC_APP_URL: httpUrlSchema.default("http://localhost:3000"),
 
@@ -129,6 +130,7 @@ export function parseEnv(source: Record<string, string | undefined>): AppEnv {
     NODE_ENV: source.NODE_ENV,
     LOG_LEVEL: source.LOG_LEVEL,
     DATABASE_URL: source.DATABASE_URL,
+    DATABASE_URL_POOLED: source.DATABASE_URL_POOLED,
     DIRECT_URL: source.DIRECT_URL,
     NEXT_PUBLIC_APP_URL: source.NEXT_PUBLIC_APP_URL,
     AUTH_SECRET: source.AUTH_SECRET,
