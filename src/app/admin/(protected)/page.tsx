@@ -25,6 +25,12 @@ export default async function AdminDashboardPage() {
         </div>
         <div className="flex gap-2">
           <Link
+            href="/admin/customers"
+            className="inline-flex h-9 items-center rounded-sm border border-border bg-card px-4 text-[11px] font-medium tracking-[0.12em] text-foreground uppercase hover:bg-muted"
+          >
+            Customers
+          </Link>
+          <Link
             href="/admin/catalog/new"
             className="inline-flex h-9 items-center rounded-sm bg-foreground px-4 text-[11px] font-medium tracking-[0.12em] text-background uppercase hover:opacity-90"
           >

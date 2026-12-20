@@ -575,4 +575,82 @@ describe("Phase 5 Route Integration: Pricing, RBAC, Concurrency & Idempotency", 
     const watchAfter = await prisma.watch.findUniqueOrThrow({ where: { id: idempWatchId } });
     expect(watchAfter.stockQty).toBe(2);
   });
+
+  it("protects /api/admin/customers* with ADMIN+MFA and excludes passwordHash and mfaSecretEncrypted", async () => {
+    const { GET: adminListCustomers } = await import("@/app/api/admin/customers/route");
+    const { GET: adminGetCustomer } = await import("@/app/api/admin/customers/[id]/route");
+
+    setSession(null);
+    expect(
+      (await adminListCustomers(new NextRequest("http://localhost:3000/api/admin/customers")))
+        .status,
+    ).toBe(401);
+
+    setSession({
+      id: userAId,
+      role: "CUSTOMER",
+      name: "Phase 5 Buyer A",
+      email: `${RUN_TAG}_a@horology.test`,
+    });
+    expect(
+      (await adminListCustomers(new NextRequest("http://localhost:3000/api/admin/customers")))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await adminGetCustomer(
+          new NextRequest(`http://localhost:3000/api/admin/customers/${userAId}`),
+          { params: Promise.resolve({ id: userAId }) },
+        )
+      ).status,
+    ).toBe(403);
+
+    setSession({
+      id: adminUserId,
+      role: "ADMIN",
+      name: "Phase 5 Admin",
+      email: `${RUN_TAG}_admin@horology.test`,
+      mfaEnabled: true,
+      mfaVerified: false,
+    });
+    expect(
+      (await adminListCustomers(new NextRequest("http://localhost:3000/api/admin/customers")))
+        .status,
+    ).toBe(403);
+
+    setSession({
+      id: adminUserId,
+      role: "ADMIN",
+      name: "Phase 5 Admin",
+      email: `${RUN_TAG}_admin@horology.test`,
+      mfaEnabled: true,
+      mfaVerified: true,
+    });
+    const listRes = await adminListCustomers(
+      new NextRequest(`http://localhost:3000/api/admin/customers?q=${encodeURIComponent(RUN_TAG)}`),
+    );
+    expect(listRes.status).toBe(200);
+    const listRaw = await listRes.text();
+    expect(listRaw).not.toContain("passwordHash");
+    expect(listRaw).not.toContain("mfaSecretEncrypted");
+    const listJson = JSON.parse(listRaw) as {
+      items: { id: string; email: string; addressCount: number; orderCount: number }[];
+    };
+    expect(listJson.items.some((u) => u.id === userAId)).toBe(true);
+
+    const detailRes = await adminGetCustomer(
+      new NextRequest(`http://localhost:3000/api/admin/customers/${userAId}`),
+      { params: Promise.resolve({ id: userAId }) },
+    );
+    expect(detailRes.status).toBe(200);
+    const detailRaw = await detailRes.text();
+    expect(detailRaw).not.toContain("passwordHash");
+    expect(detailRaw).not.toContain("mfaSecretEncrypted");
+    const detailJson = JSON.parse(detailRaw) as {
+      customer: { id: string; addresses: unknown[]; orders: unknown[] };
+    };
+    expect(detailJson.customer.id).toBe(userAId);
+    expect(detailJson.customer.addresses.length).toBeGreaterThanOrEqual(1);
+    expect(detailJson.customer.orders.length).toBeGreaterThanOrEqual(1);
+  });
 });

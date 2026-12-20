@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Menu, Package, ReceiptText, ShieldCheck, Store, X } from "lucide-react";
+import {
+  LayoutDashboard,
+  Menu,
+  Package,
+  ReceiptText,
+  ShieldCheck,
+  Store,
+  Users,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { SignOutButton } from "@/components/store/sign-out-button";
 
@@ -10,6 +19,7 @@ const ADMIN_NAV = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard, exact: true },
   { label: "Catalog", href: "/admin/catalog", icon: Package, exact: false },
   { label: "Orders & Payments", href: "/admin/orders", icon: ReceiptText, exact: false },
+  { label: "Customers", href: "/admin/customers", icon: Users, exact: false },
 ] as const;
 
 export function AdminShell({

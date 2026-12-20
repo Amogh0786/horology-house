@@ -225,6 +225,16 @@ export const adminRefundOrderSchema = z
   })
   .strict();
 
+export const adminCustomerListQuerySchema = z
+  .object({
+    q: cleanOpt(100),
+    role: z.enum(["all", "CUSTOMER", "ADMIN"]).default("all"),
+    status: z.enum(["all", "active", "inactive"]).default("all"),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  })
+  .strict();
+
 export const uuidParamSchema = z.object({ id: z.uuid() }).strict();
 export const watchImageParamsSchema = z.object({ id: z.uuid(), imageId: z.uuid() }).strict();
 
@@ -232,4 +242,5 @@ export type AdminCreateWatchInput = z.infer<typeof adminCreateWatchSchema>;
 export type AdminUpdateWatchInput = z.infer<typeof adminUpdateWatchSchema>;
 export type AdminOrderListQuery = z.infer<typeof adminOrderListQuerySchema>;
 export type AdminUpdateOrderStatusInput = z.infer<typeof adminUpdateOrderStatusSchema>;
+export type AdminCustomerListQuery = z.infer<typeof adminCustomerListQuerySchema>;
 export type AdminRefundOrderInput = z.infer<typeof adminRefundOrderSchema>;
