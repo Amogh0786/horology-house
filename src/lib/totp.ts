@@ -155,9 +155,12 @@ export function decryptMfaSecret(encrypted: string): string {
   const key = getMfaEncryptionKey();
   const iv = Buffer.from(ivB64, "base64url");
   const authTag = Buffer.from(tagB64, "base64url");
+  if (authTag.length !== 16) {
+    throw new Error("Invalid encrypted MFA authentication tag length.");
+  }
   const ciphertext = Buffer.from(cipherB64, "base64url");
 
-  const decipher = createDecipheriv("aes-256-gcm", key, iv);
+  const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
   decipher.setAuthTag(authTag);
   const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
   return plaintext.toString("utf8");
