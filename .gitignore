@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# Prisma generated client
+src/generated/
+
+# Environment variables (never commit real secrets)
+.env
+.env.local
+.env.*.local
+
+# Testing & coverage
+coverage/
+playwright-report/
+test-results/
+
+# Logs & misc
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+*.tsbuildinfo

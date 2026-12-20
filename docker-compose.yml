@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: horology-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: horology
+      POSTGRES_PASSWORD: horology_local_dev
+      POSTGRES_DB: horology
+    ports:
+      - "5432:5432"
+    volumes:
+      - horology_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U horology -d horology"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  horology_pgdata:

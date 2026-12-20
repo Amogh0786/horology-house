@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Native Git pre-commit hook (enable with: git config core.hooksPath .githooks)
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --config .gitleaks.toml --redact
+else
+  echo "ERROR: gitleaks is not installed. Install gitleaks (https://github.com/gitleaks/gitleaks) before committing, or run via pre-commit." >&2
+  exit 1
+fi

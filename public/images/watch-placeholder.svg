@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" fill="none" role="img" aria-label="Timepiece placeholder">
+  <rect width="800" height="1000" fill="#FFFFFF" />
+  <rect x="24" y="24" width="752" height="952" stroke="#E6E3DC" stroke-width="2" />
+  <circle cx="400" cy="480" r="144" stroke="#111111" stroke-width="2" />
+  <circle cx="400" cy="480" r="128" stroke="#E6E3DC" stroke-width="1.5" />
+  <line x1="400" y1="364" x2="400" y2="380" stroke="#111111" stroke-width="2" />
+  <line x1="400" y1="580" x2="400" y2="596" stroke="#111111" stroke-width="2" />
+  <line x1="284" y1="480" x2="300" y2="480" stroke="#111111" stroke-width="2" />
+  <line x1="500" y1="480" x2="516" y2="480" stroke="#111111" stroke-width="2" />
+  <line x1="400" y1="480" x2="400" y2="408" stroke="#111111" stroke-width="2.5" />
+  <line x1="400" y1="480" x2="452" y2="480" stroke="#A6894C" stroke-width="2" />
+  <circle cx="400" cy="480" r="5" fill="#111111" />
+  <text x="400" y="688" text-anchor="middle" fill="#5C5B57" font-family="Inter, Arial, sans-serif" font-size="16" letter-spacing="3">
+    TIMEPIECE IMAGE PENDING
+  </text>
+</svg>

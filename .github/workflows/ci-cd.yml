@@ -1,0 +1,299 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+  DATABASE_URL: "postgresql://horology:horology_ci_pass@localhost:5432/horology?schema=public"
+  AUTH_SECRET: "ci_only_auth_secret_0123456789abcdef0123456789abcdef"
+  SEED_ADMIN_EMAIL: "admin@horology.local"
+  SEED_ADMIN_PASSWORD: "CiAdminPassword!2026"
+  SEED_CUSTOMER_EMAIL: "customer@horology.local"
+  SEED_CUSTOMER_PASSWORD: "CiCustomerPassword!2026"
+  RAZORPAY_KEY_ID: "rzp_test_ci_key"
+  RAZORPAY_KEY_SECRET: "rzp_test_ci_secret_0123456789"
+  RAZORPAY_WEBHOOK_SECRET: "whsec_test_ci_secret_0123456789"
+  NEXT_PUBLIC_APP_URL: "http://localhost:3100"
+
+jobs:
+  lint-and-typecheck:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client & Validate Schema
+        run: |
+          npm run db:generate
+          npm run db:validate
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+  dependency-and-secret-scan:
+    name: Dependency & Secret Scan
+    runs-on: ubuntu-latest
+    needs: [lint-and-typecheck]
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository (full history for Gitleaks)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Audit npm dependencies (high & critical)
+        run: npm audit --audit-level=high
+
+      - name: Secret scanning (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  sast-codeql-semgrep:
+    name: SAST (CodeQL & Semgrep)
+    runs-on: ubuntu-latest
+    needs: [dependency-and-secret-scan]
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:javascript-typescript"
+
+      - name: Run Semgrep security scan
+        run: |
+          python3 -m pip install --quiet semgrep
+          semgrep scan \
+            --config p/typescript \
+            --config p/nextjs \
+            --config p/owasp-top-ten \
+            --error \
+            --exclude node_modules \
+            --exclude .next \
+            --exclude src/generated
+
+  unit-and-integration-tests:
+    name: Unit & Integration Tests (Vitest)
+    runs-on: ubuntu-latest
+    needs: [sast-codeql-semgrep]
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: horology
+          POSTGRES_PASSWORD: horology_ci_pass
+          POSTGRES_DB: horology
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U horology -d horology"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client, migrate & seed
+        run: |
+          npm run db:generate
+          npm run db:migrate:deploy
+          npm run db:seed
+
+      - name: Run Vitest suites
+        run: npm test
+
+  playwright-e2e:
+    name: Playwright E2E & WCAG A11y
+    runs-on: ubuntu-latest
+    needs: [unit-and-integration-tests]
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: horology
+          POSTGRES_PASSWORD: horology_ci_pass
+          POSTGRES_DB: horology
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U horology -d horology"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium & system deps
+        run: npx playwright install --with-deps chromium
+
+      - name: Generate Prisma client, migrate & seed
+        run: |
+          npm run db:generate
+          npm run db:migrate:deploy
+          npm run db:seed
+
+      - name: Run Playwright E2E & accessibility tests
+        run: npx playwright test
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+  deploy-staging:
+    name: Deploy Staging
+    runs-on: ubuntu-latest
+    needs: [playwright-e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment: staging
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Install dependencies & build production bundle
+        run: |
+          npm ci
+          npm run db:generate
+          npm run build
+
+      - name: Trigger Staging Deploy Hook
+        env:
+          STAGING_DEPLOY_HOOK_URL: ${{ secrets.STAGING_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$STAGING_DEPLOY_HOOK_URL" ]; then
+            echo "STAGING_DEPLOY_HOOK_URL secret is not configured; skipping remote deploy trigger."
+            exit 0
+          fi
+          curl --fail --silent --show-error -X POST "$STAGING_DEPLOY_HOOK_URL"
+
+  manual-approval-gate:
+    name: Manual Production Approval
+    runs-on: ubuntu-latest
+    needs: [deploy-staging]
+    environment: production-approval
+    timeout-minutes: 5
+    steps:
+      - name: Record approval confirmation
+        run: echo "Production release approved by reviewer for commit ${GITHUB_SHA}."
+
+  deploy-production:
+    name: Deploy Production
+    runs-on: ubuntu-latest
+    needs: [manual-approval-gate]
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Install dependencies & verify production build
+        run: |
+          npm ci
+          npm run db:generate
+          npm run build
+
+      - name: Run database migrations (expand-and-contract)
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "PROD_DATABASE_URL secret is not configured; skipping remote migration."
+            exit 0
+          fi
+          npm run db:migrate:deploy
+
+      - name: Trigger Production Deploy Hook
+        env:
+          PROD_DEPLOY_HOOK_URL: ${{ secrets.PROD_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$PROD_DEPLOY_HOOK_URL" ]; then
+            echo "PROD_DEPLOY_HOOK_URL secret is not configured; skipping remote deploy trigger."
+            exit 0
+          fi
+          curl --fail --silent --show-error -X POST "$PROD_DEPLOY_HOOK_URL"

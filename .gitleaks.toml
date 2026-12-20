@@ -1,0 +1,59 @@
+title = "Horology House E-Commerce Secret Scanning Rules"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "razorpay-live-key"
+description = "Razorpay live API key ID detected"
+regex = '''rzp_live_[A-Za-z0-9]{10,}'''
+tags = ["key", "razorpay", "payment"]
+
+[[rules]]
+id = "razorpay-test-key"
+description = "Hardcoded Razorpay test API key ID detected (keep in .env only)"
+regex = '''rzp_test_[A-Za-z0-9]{14,}'''
+tags = ["key", "razorpay", "payment"]
+
+[[rules]]
+id = "sentry-auth-token"
+description = "Sentry auth token detected"
+regex = '''sntrys_[A-Za-z0-9+/=_-]{30,}'''
+tags = ["token", "sentry"]
+
+[[rules]]
+id = "auth-secret-env-assignment"
+description = "Populated AUTH_SECRET or MFA_ENCRYPTION_KEY assignment committed"
+regex = '''(?i)(?:AUTH_SECRET|MFA_ENCRYPTION_KEY|RAZORPAY_KEY_SECRET|RAZORPAY_WEBHOOK_SECRET|UPSTASH_REDIS_REST_TOKEN|CLOUDINARY_API_SECRET|UPLOADTHING_TOKEN|MSG91_AUTH_KEY|TWILIO_AUTH_TOKEN)\s*[:=]\s*["']?[A-Za-z0-9+/=_-]{16,}["']?'''
+tags = ["secret", "env"]
+
+[[rules]]
+id = "postgres-connection-with-password"
+description = "PostgreSQL connection URI containing non-placeholder credentials"
+regex = '''postgres(?:ql)?://[^:\s]+:(?!horology_local_dev@|REPLACE_|YOUR_|<)[A-Za-z0-9!@#$%^&*._-]{6,}@'''
+tags = ["database", "credential"]
+
+[[rules]]
+id = "upstash-redis-rest-url"
+description = "Hardcoded Upstash Redis REST endpoint"
+regex = '''https://[a-z0-9-]+\.upstash\.io'''
+tags = ["redis", "upstash"]
+
+[allowlist]
+description = "Allow placeholder templates and synthetic unit-test fixtures"
+paths = [
+  '''^\.env\.example$''',
+  '''^docker-compose\.yml$''',
+  '''^docs/.*\.md$''',
+  '''^tests/.*\.test\.ts$''',
+  '''^node_modules/''',
+  '''^\.next/''',
+  '''^src/generated/''',
+]
+regexes = [
+  '''replace_with_''',
+  '''horology_local_dev''',
+  '''test_auth_secret_''',
+  '''rzp_test_unit_''',
+  '''whsec_test_unit_''',
+]
