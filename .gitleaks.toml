@@ -30,8 +30,16 @@ tags = ["secret", "env"]
 [[rules]]
 id = "postgres-connection-with-password"
 description = "PostgreSQL connection URI containing non-placeholder credentials"
-regex = '''postgres(?:ql)?://[^:\s]+:(?!horology_local_dev@|REPLACE_|YOUR_|<)[A-Za-z0-9!@#$%^&*._-]{6,}@'''
+regex = '''postgres(?:ql)?://[^:\s]+:[A-Za-z0-9!@#$%^&*._-]{6,}@'''
 tags = ["database", "credential"]
+[rules.allowlist]
+regexes = [
+  '''horology_local_dev''',
+  '''horology_ci_pass''',
+  '''placeholder@''',
+  '''REPLACE_''',
+  '''YOUR_''',
+]
 
 [[rules]]
 id = "upstash-redis-rest-url"
@@ -53,7 +61,15 @@ paths = [
 regexes = [
   '''replace_with_''',
   '''horology_local_dev''',
+  '''horology_ci_pass''',
+  '''ci_only_auth_secret_''',
   '''test_auth_secret_''',
   '''rzp_test_unit_''',
   '''whsec_test_unit_''',
+  '''rzp_test_int_''',
+  '''whsec_test_int_''',
+  '''rzp_test_ci_''',
+  '''whsec_test_ci_''',
+  '''rzp_test_e2e_''',
+  '''whsec_test_e2e_''',
 ]
