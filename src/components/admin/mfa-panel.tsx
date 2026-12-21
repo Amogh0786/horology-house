@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ interface EnrollmentData {
 }
 
 function MfaPanelInner({ mfaEnabled, adminEmail }: { mfaEnabled: boolean; adminEmail: string }) {
+  const router = useRouter();
   const [enrollment, setEnrollment] = useState<EnrollmentData | null>(null);
   const [totpCode, setTotpCode] = useState("");
   const [loadingSetup, setLoadingSetup] = useState(false);
@@ -67,8 +69,8 @@ function MfaPanelInner({ mfaEnabled, adminEmail }: { mfaEnabled: boolean; adminE
       }
 
       // The server already refreshed the HttpOnly Auth.js JWT cookie via unstable_update().
-      // Full navigation avoids serving a pre-MFA cached redirect from the client router.
-      window.location.assign("/admin");
+      router.push("/admin");
+      router.refresh();
     } catch {
       setError("Network error while verifying code.");
     } finally {

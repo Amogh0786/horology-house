@@ -25,3 +25,7 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 *.tsbuildinfo
+
+.vercel
+.env*
+!.env.example

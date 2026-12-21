@@ -85,6 +85,7 @@ Performance and security artifacts:
 
 ## Documentation
 
+- [docs/CLIENT_HANDOVER.md](docs/CLIENT_HANDOVER.md) — Live URLs, admin onboarding, production env checklist, and launch acceptance steps
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — PITR backup schedule, expand-and-contract migrations, kill switches, and rollback runbook
 - [docs/TRAFFIC_AND_CDN.md](docs/TRAFFIC_AND_CDN.md) — Cloudflare WAF/DDoS, edge rate limiting, and caching strategy
 - [AGENTS.md](AGENTS.md) — Repository engineering and design invariants
