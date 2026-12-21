@@ -93,13 +93,14 @@ export function WatchGallery({ images, title }: WatchGalleryProps) {
           className="group relative block aspect-[4/5] w-full cursor-zoom-in overflow-hidden bg-studio focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
           <Image
+            key={activeImage.id}
             src={activeImage.url}
             alt={activeImage.altText}
             fill
             priority
             sizes="(max-width: 1024px) 100vw, 50vw"
             style={imageStyle}
-            className="object-cover object-center transition-transform duration-300 ease-out motion-reduce:transition-none"
+            className="hh-fade-in object-cover object-center transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           />
           <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1.5 text-[10px] font-medium tracking-[0.12em] text-foreground uppercase">
             <Maximize2 className="h-3 w-3" aria-hidden="true" />
@@ -163,7 +164,7 @@ export function WatchGallery({ images, title }: WatchGalleryProps) {
       {lightboxOpen && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8">
           <div
-            className="fixed inset-0 bg-[#111111]/85"
+            className="hh-backdrop-in fixed inset-0 bg-[#111111]/85"
             aria-hidden="true"
             onClick={() => setLightboxOpen(false)}
           />
@@ -171,7 +172,7 @@ export function WatchGallery({ images, title }: WatchGalleryProps) {
             role="dialog"
             aria-modal="true"
             aria-label={`${title} magnified view`}
-            className="relative z-10 flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-sm border border-border bg-card"
+            className="hh-zoom-in relative z-10 flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-sm border border-border bg-card"
           >
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <p className="truncate font-serif text-sm text-foreground">{title}</p>

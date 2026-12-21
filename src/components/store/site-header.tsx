@@ -68,7 +68,7 @@ export function SiteHeader({ initialUserName }: { initialUserName: string | null
               <Link
                 key={item.label}
                 href={item.href}
-                className="text-[11px] font-medium tracking-[0.12em] whitespace-nowrap text-muted-foreground uppercase transition-colors hover:text-foreground"
+                className="hh-nav-link text-[11px] font-medium tracking-[0.12em] whitespace-nowrap text-muted-foreground uppercase transition-colors hover:text-foreground"
               >
                 {item.label}
               </Link>
@@ -98,7 +98,12 @@ export function SiteHeader({ initialUserName }: { initialUserName: string | null
               className="relative inline-flex h-9 items-center gap-1.5 rounded-sm px-2 text-foreground transition-colors hover:bg-muted"
             >
               <ShoppingBag className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
-              <span className="min-w-[1.25rem] rounded-sm bg-foreground px-1 py-0.5 text-center text-[10px] leading-none font-medium text-background tabular-nums">
+              <span
+                key={cart.itemCount}
+                className={`min-w-[1.25rem] rounded-sm bg-foreground px-1 py-0.5 text-center text-[10px] leading-none font-medium text-background tabular-nums ${
+                  cart.itemCount > 0 ? "hh-tick-pulse" : ""
+                }`}
+              >
                 {cart.itemCount}
               </span>
             </button>
@@ -109,7 +114,7 @@ export function SiteHeader({ initialUserName }: { initialUserName: string | null
       {mobileMenuOpen && (
         <div className="no-print fixed inset-0 z-50 lg:hidden">
           <div
-            className="fixed inset-0 bg-[#111111]/45"
+            className="hh-backdrop-in fixed inset-0 bg-[#111111]/45"
             aria-hidden="true"
             onClick={() => setMobileMenuOpen(false)}
           />
@@ -117,7 +122,7 @@ export function SiteHeader({ initialUserName }: { initialUserName: string | null
             role="dialog"
             aria-modal="true"
             aria-label="Mobile navigation"
-            className="relative z-10 flex h-full w-full max-w-xs flex-col border-r border-border bg-card"
+            className="hh-slide-in-left relative z-10 flex h-full w-full max-w-xs flex-col border-r border-border bg-card"
           >
             <div className="flex h-16 items-center justify-between border-b border-border px-4">
               <span className="font-serif text-base tracking-[0.14em] text-foreground uppercase">

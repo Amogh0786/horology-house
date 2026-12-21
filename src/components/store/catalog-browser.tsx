@@ -596,7 +596,7 @@ export function CatalogBrowser({ initialData, facets }: CatalogBrowserProps) {
 
         {/* Active Filter Chips */}
         {activeChips.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="hh-fade-in mt-4 flex flex-wrap items-center gap-2">
             {activeChips.map((chip) => (
               <button
                 key={chip.key}
@@ -650,7 +650,10 @@ export function CatalogBrowser({ initialData, facets }: CatalogBrowserProps) {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3">
+              <div
+                key={queryString}
+                className="hh-fade-in grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 xl:grid-cols-3"
+              >
                 {data.items.map((watch, idx) => (
                   <WatchCard key={watch.id} watch={watch} priority={idx < 3} />
                 ))}
@@ -699,7 +702,7 @@ export function CatalogBrowser({ initialData, facets }: CatalogBrowserProps) {
       {mobileFilterOpen && (
         <div className="no-print fixed inset-0 z-50 flex items-end lg:hidden">
           <div
-            className="fixed inset-0 bg-foreground/45"
+            className="hh-backdrop-in fixed inset-0 bg-foreground/45"
             aria-hidden="true"
             onClick={() => setMobileFilterOpen(false)}
           />
@@ -707,7 +710,7 @@ export function CatalogBrowser({ initialData, facets }: CatalogBrowserProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="mobile-filter-title"
-            className="relative z-10 flex max-h-[85vh] w-full flex-col rounded-t-md border-t border-border bg-card"
+            className="hh-slide-in-up relative z-10 flex max-h-[85vh] w-full flex-col rounded-t-md border-t border-border bg-card"
           >
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <h2

@@ -40,7 +40,7 @@ export function OrderTimeline({ status }: OrderTimelineProps) {
                 <span
                   aria-hidden="true"
                   className={`hidden h-px flex-1 sm:block ${
-                    idx < activeIdx ? "bg-foreground" : "bg-border"
+                    idx < activeIdx ? "hh-progress-draw bg-accent" : "bg-border"
                   }`}
                 />
               )}

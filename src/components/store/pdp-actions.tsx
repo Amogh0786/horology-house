@@ -208,7 +208,7 @@ export function PdpActions({
           </p>
         )}
         {estimate && (
-          <div className="mt-3 space-y-1 border-t border-border pt-3 text-xs">
+          <div className="hh-fade-up mt-3 space-y-1 border-t border-border pt-3 text-xs">
             <p className="font-medium text-foreground">
               Estimated delivery by {estimate.estimatedDeliveryDate}{" "}
               <span className="font-normal text-muted-foreground tabular-nums">
@@ -251,20 +251,22 @@ export function PdpActions({
               >
                 <span>{item.title}</span>
                 <ChevronDown
-                  className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                  className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                     isExpanded ? "rotate-180" : ""
                   }`}
                   aria-hidden="true"
                 />
               </button>
-              {isExpanded && (
-                <div
-                  id={`accordion-panel-${item.id}`}
-                  className="pb-4 text-xs leading-relaxed text-muted-foreground"
-                >
-                  {item.body}
+              <div
+                id={`accordion-panel-${item.id}`}
+                data-open={isExpanded ? "true" : "false"}
+                aria-hidden={!isExpanded}
+                className="hh-accordion-panel"
+              >
+                <div className="hh-accordion-inner">
+                  <p className="pb-4 text-xs leading-relaxed text-muted-foreground">{item.body}</p>
                 </div>
-              )}
+              </div>
             </div>
           );
         })}
@@ -273,7 +275,7 @@ export function PdpActions({
       {/* Mobile Sticky Add to Cart Bar */}
       <div
         data-pdp-sticky-bar="true"
-        className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden"
+        className="hh-slide-in-up no-print fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden"
       >
         <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
           <div className="min-w-0">
