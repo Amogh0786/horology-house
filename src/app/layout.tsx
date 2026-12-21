@@ -36,7 +36,11 @@ export default async function RootLayout({
   const user = await getCurrentUser();
 
   return (
-    <html lang="en" className={`${inter.variable} ${playfairDisplay.variable}`}>
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      className={`${inter.variable} ${playfairDisplay.variable}`}
+    >
       <body className="flex min-h-screen flex-col">
         <a
           href="#main-content"

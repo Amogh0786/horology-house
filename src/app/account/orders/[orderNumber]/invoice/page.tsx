@@ -9,6 +9,7 @@ import {
   formatShortInrFromPaise,
 } from "@/lib/catalog";
 import { NotFoundError } from "@/lib/errors";
+import { getStorePublicConfig } from "@/lib/store-config";
 import { getCurrentUser } from "@/services/auth.service";
 import { getCustomerOrderByNumber } from "@/services/order.service";
 
@@ -50,6 +51,7 @@ export default async function OrderInvoicePage({
   const cgstPaise = Math.round(order.taxPaise / 2);
   const sgstPaise = order.taxPaise - cgstPaise;
   const addr = order.shippingAddress;
+  const store = getStorePublicConfig();
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
@@ -61,19 +63,23 @@ export default async function OrderInvoicePage({
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           Back to Order {order.orderNumber}
         </Link>
-        <PrintInvoiceButton order={order} />
+        <PrintInvoiceButton order={order} storeConfig={store} />
       </div>
 
       <article className="rounded-sm border border-border bg-card p-6 sm:p-10 print:border-none print:p-0">
         <header className="flex flex-wrap items-start justify-between gap-6 border-b border-border pb-6">
           <div>
             <p className="font-serif text-xl tracking-[0.14em] text-foreground uppercase">
-              Horology House
+              {store.storeName}
             </p>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              42 Lavelle Road, Bengaluru, Karnataka 560001
-              <br />
-              GSTIN: 29AAAAA0000A1Z5 (Sample Reference)
+              {store.legalAddress}
+              {store.gstin && (
+                <>
+                  <br />
+                  GSTIN: {store.gstin}
+                </>
+              )}
             </p>
           </div>
 
@@ -208,7 +214,7 @@ export default async function OrderInvoicePage({
         </div>
 
         <footer className="mt-10 border-t border-border pt-4 text-xs text-muted-foreground">
-          This is a computer-generated tax invoice issued by Horology House. Original stamped
+          This is a computer-generated tax invoice issued by {store.storeName}. Original stamped
           manufacturer guarantee cards accompany every timepiece inside the sealed presentation box.
         </footer>
       </article>

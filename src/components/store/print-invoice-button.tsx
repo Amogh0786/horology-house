@@ -7,6 +7,7 @@ import {
   PAYMENT_STATUS_LABELS,
   formatShortInrFromPaise,
 } from "@/lib/catalog";
+import { getStorePublicConfig, type StorePublicConfig } from "@/lib/store-config";
 import type { OrderDto } from "@/services/order.service";
 
 function escapeHtml(value: string): string {
@@ -18,7 +19,7 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-function buildStandaloneInvoiceHtml(order: OrderDto): string {
+function buildStandaloneInvoiceHtml(order: OrderDto, store: StorePublicConfig): string {
   const issuedDate = new Date(order.createdAt).toLocaleDateString("en-IN", {
     day: "numeric",
     month: "long",
@@ -59,7 +60,7 @@ function buildStandaloneInvoiceHtml(order: OrderDto): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Tax Invoice ${escapeHtml(order.orderNumber)} — Horology House</title>
+  <title>Tax Invoice ${escapeHtml(order.orderNumber)} — ${escapeHtml(store.storeName)}</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; color: #111111; background: #ffffff; margin: 0; padding: 32px; line-height: 1.5; }
     .sheet { max-width: 780px; margin: 0 auto; border: 1px solid #e6e3dc; padding: 36px; }
@@ -81,8 +82,8 @@ function buildStandaloneInvoiceHtml(order: OrderDto): string {
   <div class="sheet">
     <div class="top">
       <div>
-        <p class="brand">Horology House</p>
-        <p class="muted">42 Lavelle Road, Bengaluru, Karnataka 560001<br />GSTIN: 29AAAAA0000A1Z5 (Sample Reference)</p>
+        <p class="brand">${escapeHtml(store.storeName)}</p>
+        <p class="muted">${escapeHtml(store.legalAddress)}${store.gstin ? `<br />GSTIN: ${escapeHtml(store.gstin)}` : ""}</p>
       </div>
       <div style="text-align:right">
         <p style="margin:0;font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#5c5b57;">Tax Invoice</p>
@@ -129,14 +130,23 @@ function buildStandaloneInvoiceHtml(order: OrderDto): string {
 </html>`;
 }
 
-export function PrintInvoiceButton({ order }: { order: OrderDto }) {
+export function PrintInvoiceButton({
+  order,
+  storeConfig,
+}: {
+  order: OrderDto;
+  storeConfig?: StorePublicConfig;
+}) {
+  const resolvedStore = storeConfig ?? getStorePublicConfig();
+
   function handleDownload() {
-    const html = buildStandaloneInvoiceHtml(order);
+    const html = buildStandaloneInvoiceHtml(order, resolvedStore);
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `Horology-House-Invoice-${order.orderNumber}.html`;
+    const safePrefix = resolvedStore.storeName.replace(/[^A-Za-z0-9]+/g, "-");
+    anchor.download = `${safePrefix}-Invoice-${order.orderNumber}.html`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();

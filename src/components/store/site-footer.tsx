@@ -1,22 +1,23 @@
 import Link from "next/link";
 import { BRAND_DIRECTORY } from "@/lib/catalog";
+import { getStorePublicConfig } from "@/lib/store-config";
 
 export function SiteFooter() {
+  const store = getStorePublicConfig();
+
   return (
     <footer className="no-print border-t border-border bg-card">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4">
           <div>
             <p className="font-serif text-lg tracking-[0.1em] text-foreground uppercase">
-              Horology House
+              {store.storeName}
             </p>
             <p className="mt-3 max-w-xs text-xs leading-relaxed text-muted-foreground">
               Independent watch retailer offering factory-sealed Swiss and Japanese timepieces with
               stamped manufacturer warranties and insured dispatch across India.
             </p>
-            <p className="mt-4 text-xs text-muted-foreground">
-              Lavelle Road Flagship, Bengaluru 560001
-            </p>
+            <p className="mt-4 text-xs text-muted-foreground">{store.shortAddress}</p>
           </div>
 
           <div>
@@ -95,15 +96,24 @@ export function SiteFooter() {
                   Checkout Information
                 </Link>
               </li>
-              <li>
-                <span className="text-muted-foreground">Concierge: concierge@horology.local</span>
-              </li>
+              {store.conciergeEmail && (
+                <li>
+                  <a
+                    href={`mailto:${store.conciergeEmail}`}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    Concierge: {store.conciergeEmail}
+                  </a>
+                </li>
+              )}
             </ul>
           </div>
         </div>
 
         <div className="mt-12 flex flex-col gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p>&copy; {new Date().getFullYear()} Horology House. All prices inclusive of GST.</p>
+          <p>
+            &copy; {new Date().getFullYear()} {store.storeName}. All prices inclusive of GST.
+          </p>
           <p>Insured courier dispatch &middot; Stamped manufacturer warranty</p>
         </div>
       </div>
