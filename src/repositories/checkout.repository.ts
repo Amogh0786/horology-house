@@ -1,6 +1,13 @@
 import "server-only";
 import type { PaymentEventSource, PaymentStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import {
+  CHECKOUT_RESERVATION_TTL_MS,
+  WatchReservedError,
+  expireAndCountReservedTx,
+  lockWatchRowsTx,
+  updateOrderReservationsStatusTx,
+} from "@/repositories/stock-reservation.repository";
 
 const orderWithDetailsInclude = {
   items: {
@@ -106,6 +113,36 @@ export async function createPendingOnlineOrderTx(params: {
   }[];
 }) {
   return prisma.$transaction(async (tx) => {
+    const now = new Date();
+    await lockWatchRowsTx(
+      tx,
+      params.items.map((item) => item.watchId),
+    );
+
+    // Reserve stock for 10 minutes before opening Razorpay so a second buyer cannot pay for the same unit.
+    for (const item of params.items) {
+      const watch = await tx.watch.findUnique({
+        where: { id: item.watchId },
+        select: { id: true, sku: true, stockQty: true, isActive: true },
+      });
+      if (!watch || !watch.isActive || watch.stockQty < item.quantity) {
+        throw new InsufficientStockError(item.watchId, item.skuSnapshot);
+      }
+      const { reservedQty, earliestExpiresAt } = await expireAndCountReservedTx(tx, watch.id, now);
+      const availableToReserve = watch.stockQty - reservedQty;
+      if (availableToReserve < item.quantity) {
+        throw new WatchReservedError(
+          watch.id,
+          watch.sku,
+          reservedQty,
+          Math.max(0, availableToReserve),
+          earliestExpiresAt,
+        );
+      }
+    }
+
+    const expiresAt = new Date(now.getTime() + CHECKOUT_RESERVATION_TTL_MS);
+
     const order = await tx.order.create({
       data: {
         orderNumber: params.orderNumber,
@@ -133,6 +170,15 @@ export async function createPendingOnlineOrderTx(params: {
             amountPaise: params.totalPaise,
             payload: { orderNumber: params.orderNumber },
           },
+        },
+        stockReservations: {
+          create: params.items.map((item) => ({
+            watchId: item.watchId,
+            userId: params.userId,
+            quantity: item.quantity,
+            status: "ACTIVE" as const,
+            expiresAt,
+          })),
         },
       },
       include: orderWithDetailsInclude,
@@ -211,6 +257,12 @@ export async function confirmCapturedPaymentTx(params: {
       return { alreadyConfirmed: true, order: hydrated };
     }
 
+    // Lock watch rows deterministically before decrementing physical stock and converting holds.
+    await lockWatchRowsTx(
+      tx,
+      current.items.map((item) => item.watchId),
+    );
+
     // Atomically decrement stock conditionally (WHERE id = ? AND stock_qty >= qty AND is_active = true).
     for (const item of current.items) {
       const updated = await tx.watch.updateMany({
@@ -244,6 +296,8 @@ export async function confirmCapturedPaymentTx(params: {
         },
       });
     }
+
+    await updateOrderReservationsStatusTx(tx, current.id, "CONVERTED");
 
     await tx.paymentEvent.create({
       data: {
@@ -302,6 +356,8 @@ export async function recordCapturedStockShortageTx(params: {
       },
     });
 
+    await updateOrderReservationsStatusTx(tx, current.id, "EXPIRED");
+
     await tx.paymentEvent.upsert({
       where: { providerEventId: params.providerEventId },
       update: {},
@@ -348,6 +404,7 @@ export async function recordPaymentFailureTx(params: {
         where: { id: current.id },
         data: { paymentStatus: "FAILED" },
       });
+      await updateOrderReservationsStatusTx(tx, current.id, "RELEASED");
     }
 
     await tx.paymentEvent.create({
@@ -457,9 +514,34 @@ export async function placeCodOrderTx(params: {
       throw new OtpClaimError();
     }
 
+    // Lock watch rows deterministically so COD respects active 10-minute online checkout holds.
+    await lockWatchRowsTx(
+      tx,
+      params.items.map((item) => item.watchId),
+    );
+
     // Atomically reserve/decrement stock for every item.
     const decrements: { watchId: string; quantity: number; newQty: number }[] = [];
     for (const item of params.items) {
+      const watch = await tx.watch.findUnique({
+        where: { id: item.watchId },
+        select: { id: true, sku: true, stockQty: true, isActive: true },
+      });
+      if (!watch || !watch.isActive || watch.stockQty < item.quantity) {
+        throw new InsufficientStockError(item.watchId, item.skuSnapshot);
+      }
+      const { reservedQty, earliestExpiresAt } = await expireAndCountReservedTx(tx, watch.id, now);
+      const availableToBuy = watch.stockQty - reservedQty;
+      if (availableToBuy < item.quantity) {
+        throw new WatchReservedError(
+          watch.id,
+          watch.sku,
+          reservedQty,
+          Math.max(0, availableToBuy),
+          earliestExpiresAt,
+        );
+      }
+
       const updated = await tx.watch.updateMany({
         where: {
           id: item.watchId,

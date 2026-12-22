@@ -45,6 +45,10 @@ import {
   recordRefundProcessedTx,
 } from "@/repositories/checkout.repository";
 import {
+  WatchReservedError,
+  releaseReservationsForOrder,
+} from "@/repositories/stock-reservation.repository";
+import {
   createCodOtpRecord,
   findLatestActiveCodOtp,
   invalidateActiveCodOtps,
@@ -324,6 +328,16 @@ export async function initiateRazorpayOnlineOrder(params: {
       items: cartSnapshot.items,
     });
   } catch (error) {
+    if (error instanceof WatchReservedError) {
+      throw new ConflictError(
+        "This timepiece is currently reserved in another customer's checkout. Please try again in a few minutes.",
+      );
+    }
+    if (error instanceof InsufficientStockError) {
+      throw new ConflictError(
+        "One of the selected timepieces just sold out. Please review your bag.",
+      );
+    }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const winner = await findOrderByIdempotencyKey(params.idempotencyKey);
       if (winner) {
@@ -363,6 +377,14 @@ export async function initiateRazorpayOnlineOrder(params: {
     });
     razorpayOrderId = rzpOrder.id;
   } catch (error) {
+    try {
+      await releaseReservationsForOrder(pendingOrder.id);
+    } catch (releaseErr) {
+      logger.warn(
+        { orderNumber: pendingOrder.orderNumber, err: releaseErr },
+        "Failed to release stock reservation after Razorpay creation failure",
+      );
+    }
     logger.error(
       { orderNumber: pendingOrder.orderNumber, err: error },
       "Failed to create Razorpay order",
@@ -777,6 +799,11 @@ export async function placeCodOrder(params: {
     }
     if (error instanceof OtpClaimError) {
       throw new ConflictError("This OTP verification has already been used for an order.");
+    }
+    if (error instanceof WatchReservedError) {
+      throw new ConflictError(
+        "This timepiece is currently reserved in another customer's checkout. Please try again in a few minutes.",
+      );
     }
     if (error instanceof InsufficientStockError) {
       throw new ConflictError(

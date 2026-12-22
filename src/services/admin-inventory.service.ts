@@ -8,6 +8,7 @@ import {
   adminListInventory,
   adminListRecentStockMovements,
 } from "@/repositories/admin-inventory.repository";
+import { WatchReservedError } from "@/repositories/stock-reservation.repository";
 import type { AdminAdjustStockInput, AdminInventoryListQuery } from "@/validators/admin.validator";
 
 export interface AdminInventoryItemDto {
@@ -20,6 +21,8 @@ export interface AdminInventoryItemDto {
   mrpPaise: number;
   sellingPricePaise: number;
   stockQty: number;
+  reservedQty: number;
+  availableQty: number;
   isActive: boolean;
   thumbnailUrl: string;
   updatedAt: string;
@@ -27,6 +30,7 @@ export interface AdminInventoryItemDto {
 
 export interface AdminInventorySummaryDto {
   totalUnits: number;
+  totalReservedUnits: number;
   totalSellingValuePaise: number;
   totalMrpValuePaise: number;
   lowStockCount: number;
@@ -70,6 +74,8 @@ function serializeInventoryItem(item: RawInventoryItem): AdminInventoryItemDto {
     mrpPaise: item.mrpPaise,
     sellingPricePaise: item.sellingPricePaise,
     stockQty: item.stockQty,
+    reservedQty: item.reservedQty,
+    availableQty: item.availableQty,
     isActive: item.isActive,
     thumbnailUrl: item.images[0]?.url ?? "/images/watch-placeholder.svg",
     updatedAt: item.updatedAt.toISOString(),
@@ -136,6 +142,11 @@ export async function adjustWatchStockForAdmin(params: {
       movement: result.movement ? serializeStockMovement(result.movement) : null,
     };
   } catch (error) {
+    if (error instanceof WatchReservedError) {
+      throw new ConflictError(
+        `Cannot record in-store sale for ${error.sku}: ${error.reservedQty} unit(s) currently reserved in an active online checkout.`,
+      );
+    }
     if (error instanceof InventoryInsufficientStockError) {
       throw new ConflictError(
         `Cannot deduct more than available stock for ${error.sku} (${error.availableQty} left).`,

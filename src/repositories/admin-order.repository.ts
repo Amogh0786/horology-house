@@ -1,6 +1,7 @@
 import "server-only";
 import type { OrderStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { updateOrderReservationsStatusTx } from "@/repositories/stock-reservation.repository";
 import type { AdminOrderListQuery } from "@/validators/admin.validator";
 
 const adminOrderInclude = {
@@ -149,6 +150,10 @@ export async function adminUpdateOrderStatusTx(params: {
       params.orderStatus === "CANCELLED" &&
       current.stockDecrementedAt !== null &&
       current.stockRestoredAt === null;
+
+    if (params.orderStatus === "CANCELLED") {
+      await updateOrderReservationsStatusTx(tx, current.id, "RELEASED");
+    }
 
     if (shouldRestoreStock) {
       const restockClaim = await tx.order.updateMany({

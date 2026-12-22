@@ -1,6 +1,7 @@
 import "server-only";
 import type { MovementTypeKey, StrapMaterialKey, WatchGenderKey } from "@/lib/catalog";
 import { NotFoundError } from "@/lib/errors";
+import { getActiveReservedQtyByWatchIds } from "@/repositories/stock-reservation.repository";
 import {
   findCatalogFacets,
   findFeaturedWatches,
@@ -119,11 +120,12 @@ function serializeImage(image: WatchWithImages["images"][number]): WatchImageDto
   };
 }
 
-export function serializeWatchCard(watch: WatchWithImages): WatchCardDto {
+export function serializeWatchCard(watch: WatchWithImages, reservedQty = 0): WatchCardDto {
   const firstImage = watch.images[0];
   const primaryImage = firstImage
     ? serializeImage(firstImage)
     : { ...FALLBACK_IMAGE, altText: `${watch.brand} ${watch.name} (${watch.referenceNumber})` };
+  const availableQty = Math.max(0, watch.stockQty - reservedQty);
 
   return {
     id: watch.id,
@@ -139,15 +141,15 @@ export function serializeWatchCard(watch: WatchWithImages): WatchCardDto {
     gender: watch.gender as WatchGenderKey,
     mrpPaise: watch.mrpPaise,
     sellingPricePaise: watch.sellingPricePaise,
-    stockQty: watch.stockQty,
-    stockStatus: computeStockStatus(watch.stockQty),
+    stockQty: availableQty,
+    stockStatus: computeStockStatus(availableQty),
     isFeatured: watch.isFeatured,
     primaryImage,
   };
 }
 
-export function serializeWatchDetail(watch: WatchWithImages): WatchDetailDto {
-  const card = serializeWatchCard(watch);
+export function serializeWatchDetail(watch: WatchWithImages, reservedQty = 0): WatchDetailDto {
+  const card = serializeWatchCard(watch, reservedQty);
   const images = watch.images.length > 0 ? watch.images.map(serializeImage) : [card.primaryImage];
 
   return {
@@ -164,8 +166,9 @@ export function serializeWatchDetail(watch: WatchWithImages): WatchDetailDto {
 
 export async function listWatches(query: WatchListQuery): Promise<WatchListResultDto> {
   const { items, total, page, pageSize } = await findWatches(query);
+  const reservedMap = await getActiveReservedQtyByWatchIds(items.map((w) => w.id));
   return {
-    items: items.map(serializeWatchCard),
+    items: items.map((w) => serializeWatchCard(w, reservedMap.get(w.id) ?? 0)),
     total,
     page,
     pageSize,
@@ -175,7 +178,8 @@ export async function listWatches(query: WatchListQuery): Promise<WatchListResul
 
 export async function getFeaturedWatches(limit = 8): Promise<WatchCardDto[]> {
   const watches = await findFeaturedWatches(limit);
-  return watches.map(serializeWatchCard);
+  const reservedMap = await getActiveReservedQtyByWatchIds(watches.map((w) => w.id));
+  return watches.map((w) => serializeWatchCard(w, reservedMap.get(w.id) ?? 0));
 }
 
 export async function getWatchDetailBySlug(slug: string): Promise<{
@@ -188,9 +192,10 @@ export async function getWatchDetailBySlug(slug: string): Promise<{
   }
 
   const related = await findRelatedWatches(watch.brand, watch.id, 4);
+  const reservedMap = await getActiveReservedQtyByWatchIds([watch.id, ...related.map((w) => w.id)]);
   return {
-    watch: serializeWatchDetail(watch),
-    related: related.map(serializeWatchCard),
+    watch: serializeWatchDetail(watch, reservedMap.get(watch.id) ?? 0),
+    related: related.map((w) => serializeWatchCard(w, reservedMap.get(w.id) ?? 0)),
   };
 }
 

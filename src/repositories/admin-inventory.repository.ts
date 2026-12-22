@@ -1,6 +1,12 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import {
+  WatchReservedError,
+  expireAndCountReservedTx,
+  getActiveReservedQtyByWatchIds,
+  lockWatchRowsTx,
+} from "@/repositories/stock-reservation.repository";
 import type { AdminAdjustStockInput, AdminInventoryListQuery } from "@/validators/admin.validator";
 
 const inventoryWatchSelect = {
@@ -97,8 +103,8 @@ export async function adminListInventory(query: AdminInventoryListQuery) {
   const skip = (query.page - 1) * query.pageSize;
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-  const [items, total, brandGroups, activeValuationRows, inStoreAgg, onlineAgg] = await Promise.all(
-    [
+  const [items, total, brandGroups, activeValuationRows, inStoreAgg, onlineAgg, reservedMap] =
+    await Promise.all([
       prisma.watch.findMany({
         where,
         select: inventoryWatchSelect,
@@ -114,7 +120,7 @@ export async function adminListInventory(query: AdminInventoryListQuery) {
       }),
       prisma.watch.findMany({
         where: { isActive: true },
-        select: { stockQty: true, sellingPricePaise: true, mrpPaise: true },
+        select: { id: true, stockQty: true, sellingPricePaise: true, mrpPaise: true },
       }),
       prisma.stockMovement.aggregate({
         where: { reason: "IN_STORE_SALE", createdAt: { gte: thirtyDaysAgo } },
@@ -124,10 +130,15 @@ export async function adminListInventory(query: AdminInventoryListQuery) {
         where: { reason: { in: ["ONLINE_ORDER", "COD_ORDER"] }, createdAt: { gte: thirtyDaysAgo } },
         _sum: { deltaQty: true },
       }),
-    ],
-  );
+      getActiveReservedQtyByWatchIds([]),
+    ]);
+
+  const activeWatchIds = activeValuationRows.map((row) => row.id);
+  const allReservedMap =
+    activeWatchIds.length > 0 ? await getActiveReservedQtyByWatchIds(activeWatchIds) : reservedMap;
 
   let totalUnits = 0;
+  let totalReservedUnits = 0;
   let totalSellingValuePaise = 0;
   let totalMrpValuePaise = 0;
   let lowStockCount = 0;
@@ -135,6 +146,7 @@ export async function adminListInventory(query: AdminInventoryListQuery) {
 
   for (const row of activeValuationRows) {
     totalUnits += row.stockQty;
+    totalReservedUnits += allReservedMap.get(row.id) ?? 0;
     totalSellingValuePaise += row.stockQty * row.sellingPricePaise;
     totalMrpValuePaise += row.stockQty * row.mrpPaise;
     if (row.stockQty === 0) {
@@ -145,13 +157,21 @@ export async function adminListInventory(query: AdminInventoryListQuery) {
   }
 
   return {
-    items,
+    items: items.map((item) => {
+      const reservedQty = allReservedMap.get(item.id) ?? 0;
+      return {
+        ...item,
+        reservedQty,
+        availableQty: Math.max(0, item.stockQty - reservedQty),
+      };
+    }),
     total,
     page: query.page,
     pageSize: query.pageSize,
     brands: brandGroups.map((g) => g.brand),
     summary: {
       totalUnits,
+      totalReservedUnits,
       totalSellingValuePaise,
       totalMrpValuePaise,
       lowStockCount,
@@ -176,6 +196,9 @@ export async function adminAdjustWatchStockTx(params: {
   input: AdminAdjustStockInput;
 }) {
   return prisma.$transaction(async (tx) => {
+    const now = new Date();
+    await lockWatchRowsTx(tx, [params.watchId]);
+
     const existing = await tx.watch.findUnique({
       where: { id: params.watchId },
       select: { id: true, sku: true, stockQty: true },
@@ -184,10 +207,25 @@ export async function adminAdjustWatchStockTx(params: {
       return null;
     }
 
+    const { reservedQty, earliestExpiresAt } = await expireAndCountReservedTx(tx, existing.id, now);
     const note = params.input.note?.trim() || null;
 
     if (params.input.action === "IN_STORE_SALE") {
       const qty = params.input.quantity;
+      const availableToSell = existing.stockQty - reservedQty;
+      if (availableToSell < qty) {
+        if (existing.stockQty >= qty && reservedQty > 0) {
+          throw new WatchReservedError(
+            existing.id,
+            existing.sku,
+            reservedQty,
+            Math.max(0, availableToSell),
+            earliestExpiresAt,
+          );
+        }
+        throw new InventoryInsufficientStockError(existing.id, existing.sku, existing.stockQty);
+      }
+
       const updated = await tx.watch.updateMany({
         where: { id: existing.id, stockQty: { gte: qty } },
         data: { stockQty: { decrement: qty } },
@@ -216,7 +254,14 @@ export async function adminAdjustWatchStockTx(params: {
         },
         include: stockMovementInclude,
       });
-      return { watch: after, movement };
+      return {
+        watch: {
+          ...after,
+          reservedQty,
+          availableQty: Math.max(0, after.stockQty - reservedQty),
+        },
+        movement,
+      };
     }
 
     if (params.input.action === "RESTOCK") {
@@ -238,7 +283,14 @@ export async function adminAdjustWatchStockTx(params: {
         },
         include: stockMovementInclude,
       });
-      return { watch: after, movement };
+      return {
+        watch: {
+          ...after,
+          reservedQty,
+          availableQty: Math.max(0, after.stockQty - reservedQty),
+        },
+        movement,
+      };
     }
 
     // MANUAL_ADJUSTMENT: optimistic concurrency check ensures physical count never clobbers a live online order.
@@ -248,7 +300,14 @@ export async function adminAdjustWatchStockTx(params: {
         where: { id: existing.id },
         select: inventoryWatchSelect,
       });
-      return { watch: currentWatch, movement: null };
+      return {
+        watch: {
+          ...currentWatch,
+          reservedQty,
+          availableQty: Math.max(0, currentWatch.stockQty - reservedQty),
+        },
+        movement: null,
+      };
     }
 
     const updated = await tx.watch.updateMany({
@@ -275,6 +334,13 @@ export async function adminAdjustWatchStockTx(params: {
       },
       include: stockMovementInclude,
     });
-    return { watch: after, movement };
+    return {
+      watch: {
+        ...after,
+        reservedQty,
+        availableQty: Math.max(0, after.stockQty - reservedQty),
+      },
+      movement,
+    };
   });
 }
