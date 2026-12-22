@@ -99,16 +99,14 @@ export default async function HomePage() {
       <section aria-label="Featured brands" className="border-b border-border bg-card">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {BRAND_DIRECTORY.map((brand, idx) => (
+            {BRAND_DIRECTORY.map((brand) => (
               <li key={brand.name}>
-                <Reveal delayMs={idx * 45}>
-                  <Link
-                    href={`/watches?brand=${encodeURIComponent(brand.name)}`}
-                    className="hh-nav-link flex h-12 items-center justify-center rounded-sm border border-transparent px-3 text-center font-serif text-sm tracking-[0.06em] text-foreground transition-colors hover:border-border hover:bg-background"
-                  >
-                    {brand.name}
-                  </Link>
-                </Reveal>
+                <Link
+                  href={`/watches?brand=${encodeURIComponent(brand.name)}`}
+                  className="hh-nav-link flex h-12 items-center justify-center rounded-sm border border-transparent px-3 text-center font-serif text-sm tracking-[0.06em] text-foreground transition-colors hover:border-border hover:bg-background"
+                >
+                  {brand.name}
+                </Link>
               </li>
             ))}
           </ul>

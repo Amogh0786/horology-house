@@ -8,13 +8,15 @@ interface RevealProps {
   className?: string;
 }
 
+type RevealState = "pending" | "in" | "static";
+
 /**
  * Lightweight IntersectionObserver reveal wrapper using GPU-composited opacity/transform.
- * Immediately reveals elements already near/above the fold and respects prefers-reduced-motion.
+ * Immediately renders elements already near/above the fold at full opacity and respects prefers-reduced-motion.
  */
 export function Reveal({ children, delayMs = 0, className }: RevealProps) {
   const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+  const [state, setState] = useState<RevealState>("pending");
 
   useEffect(() => {
     const node = ref.current;
@@ -25,15 +27,10 @@ export function Reveal({ children, delayMs = 0, className }: RevealProps) {
     if (
       typeof window === "undefined" ||
       typeof IntersectionObserver === "undefined" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      node.getBoundingClientRect().top <= window.innerHeight * 1.05
     ) {
-      const raf = window.requestAnimationFrame(() => setVisible(true));
-      return () => window.cancelAnimationFrame(raf);
-    }
-
-    // Reveal immediately if already in or just below the initial viewport to avoid contrast/LCP lag.
-    if (node.getBoundingClientRect().top <= window.innerHeight * 1.05) {
-      const raf = window.requestAnimationFrame(() => setVisible(true));
+      const raf = window.requestAnimationFrame(() => setState("static"));
       return () => window.cancelAnimationFrame(raf);
     }
 
@@ -41,7 +38,7 @@ export function Reveal({ children, delayMs = 0, className }: RevealProps) {
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            setVisible(true);
+            setState("in");
             observer.disconnect();
             break;
           }
@@ -63,7 +60,7 @@ export function Reveal({ children, delayMs = 0, className }: RevealProps) {
   return (
     <div
       ref={ref}
-      data-reveal={visible ? "in" : "pending"}
+      data-reveal={state}
       style={style}
       className={className ? `hh-reveal ${className}` : "hh-reveal"}
     >

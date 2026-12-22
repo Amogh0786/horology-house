@@ -239,6 +239,12 @@
   transform: translateY(0);
 }
 
+.hh-reveal[data-reveal="static"] {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
 .hh-fade-in {
   animation: hh-fade-in 0.28s var(--ease-horology) both;
 }
