@@ -23,7 +23,13 @@ export default async function AdminDashboardPage() {
           </p>
           <h1 className="mt-1 font-serif text-3xl font-normal text-foreground">Store Operations</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/admin/inventory"
+            className="inline-flex h-9 items-center rounded-sm border border-border bg-card px-4 text-[11px] font-medium tracking-[0.12em] text-foreground uppercase hover:bg-muted"
+          >
+            Inventory Tracker
+          </Link>
           <Link
             href="/admin/customers"
             className="inline-flex h-9 items-center rounded-sm border border-border bg-card px-4 text-[11px] font-medium tracking-[0.12em] text-foreground uppercase hover:bg-muted"
@@ -146,10 +152,10 @@ export default async function AdminDashboardPage() {
               Low Stock Watchlist
             </h2>
             <Link
-              href="/admin/catalog"
+              href="/admin/inventory"
               className="text-[11px] text-muted-foreground hover:text-foreground"
             >
-              Manage
+              Manage Stock
             </Link>
           </div>
 

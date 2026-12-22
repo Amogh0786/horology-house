@@ -277,14 +277,18 @@ export async function getWatchForAdmin(id: string): Promise<AdminWatchDto> {
   return serializeAdminWatch(watch);
 }
 
-export async function createWatchForAdmin(input: AdminCreateWatchInput): Promise<AdminWatchDto> {
-  const created = await adminCreateWatch(input);
+export async function createWatchForAdmin(
+  input: AdminCreateWatchInput,
+  actorUserId?: string,
+): Promise<AdminWatchDto> {
+  const created = await adminCreateWatch(input, actorUserId);
   return serializeAdminWatch(created);
 }
 
 export async function updateWatchForAdmin(
   id: string,
   input: AdminUpdateWatchInput,
+  actorUserId?: string,
 ): Promise<AdminWatchDto> {
   const existing = await adminFindWatchById(id);
   if (!existing) {
@@ -297,7 +301,7 @@ export async function updateWatchForAdmin(
     throw new BadRequestError("Selling price cannot exceed MRP.");
   }
 
-  const updated = await adminUpdateWatch(id, input);
+  const updated = await adminUpdateWatch(id, input, actorUserId);
   return serializeAdminWatch(updated);
 }
 

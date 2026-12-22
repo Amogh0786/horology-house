@@ -44,7 +44,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         const { id } = uuidParamSchema.parse(await context.params);
         const body: unknown = await request.json();
         const input = adminUpdateWatchSchema.parse(body);
-        const watch = await updateWatchForAdmin(id, input);
+        const watch = await updateWatchForAdmin(id, input, admin.userId);
 
         return NextResponse.json(
           { watch },

@@ -157,9 +157,22 @@ export async function adminUpdateOrderStatusTx(params: {
       });
       if (restockClaim.count === 1) {
         for (const item of current.items) {
-          await tx.watch.update({
+          const updatedWatch = await tx.watch.update({
             where: { id: item.watchId },
             data: { stockQty: { increment: item.quantity } },
+            select: { stockQty: true },
+          });
+          await tx.stockMovement.create({
+            data: {
+              watchId: item.watchId,
+              orderId: current.id,
+              actorUserId: params.adminUserId,
+              reason: "ORDER_CANCELLED_RESTOCK",
+              deltaQty: item.quantity,
+              previousQty: updatedWatch.stockQty - item.quantity,
+              newQty: updatedWatch.stockQty,
+              note: `Order ${current.orderNumber} cancelled`,
+            },
           });
         }
       }

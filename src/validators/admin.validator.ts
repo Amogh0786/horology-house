@@ -235,6 +235,29 @@ export const adminCustomerListQuerySchema = z
   })
   .strict();
 
+export const adminInventoryListQuerySchema = z
+  .object({
+    q: cleanOpt(100),
+    brand: cleanOpt(80),
+    stockStatus: z.enum(["all", "in_stock", "low_stock", "out_of_stock"]).default("all"),
+    status: z.enum(["all", "active", "archived"]).default("active"),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .strict();
+
+export const adminAdjustStockSchema = z
+  .object({
+    action: z.enum(["IN_STORE_SALE", "RESTOCK", "MANUAL_ADJUSTMENT"]),
+    quantity: z.coerce.number().int().min(0).max(10000),
+    note: cleanOptNull(240),
+  })
+  .strict()
+  .refine((data) => data.action === "MANUAL_ADJUSTMENT" || data.quantity >= 1, {
+    message: "Quantity must be at least 1 for in-store sales and restocks.",
+    path: ["quantity"],
+  });
+
 export const uuidParamSchema = z.object({ id: z.uuid() }).strict();
 export const watchImageParamsSchema = z.object({ id: z.uuid(), imageId: z.uuid() }).strict();
 
@@ -243,4 +266,6 @@ export type AdminUpdateWatchInput = z.infer<typeof adminUpdateWatchSchema>;
 export type AdminOrderListQuery = z.infer<typeof adminOrderListQuerySchema>;
 export type AdminUpdateOrderStatusInput = z.infer<typeof adminUpdateOrderStatusSchema>;
 export type AdminCustomerListQuery = z.infer<typeof adminCustomerListQuerySchema>;
+export type AdminInventoryListQuery = z.infer<typeof adminInventoryListQuerySchema>;
+export type AdminAdjustStockInput = z.infer<typeof adminAdjustStockSchema>;
 export type AdminRefundOrderInput = z.infer<typeof adminRefundOrderSchema>;
