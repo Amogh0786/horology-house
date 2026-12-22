@@ -360,7 +360,11 @@ export function AdminInventoryManager({
           <p className="mt-2 font-serif text-2xl text-foreground tabular-nums">
             {summary.totalUnits}
           </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">Active catalog stock</p>
+          <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+            {summary.totalReservedUnits > 0
+              ? `${summary.totalReservedUnits} held in checkout`
+              : "Active catalog stock"}
+          </p>
         </div>
         <div className="rounded-sm border border-border bg-card p-4">
           <p className="text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
@@ -589,6 +593,11 @@ export function AdminInventoryManager({
                       >
                         {badge.label}
                       </span>
+                      {watch.reservedQty > 0 && (
+                        <p className="mt-1 text-[11px] text-accent-text tabular-nums">
+                          {watch.reservedQty} held in checkout &middot; {watch.availableQty} free
+                        </p>
+                      )}
                     </td>
                     <td className="px-3 py-3 text-right font-medium text-foreground tabular-nums">
                       {formatShortInrFromPaise(watch.stockQty * watch.sellingPricePaise)}
@@ -601,7 +610,7 @@ export function AdminInventoryManager({
                               type="button"
                               size="sm"
                               variant="outline"
-                              disabled={isBusy || watch.stockQty < 1}
+                              disabled={isBusy || watch.availableQty < 1}
                               onClick={() =>
                                 void submitAdjustment({
                                   watch,
