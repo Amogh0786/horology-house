@@ -118,7 +118,8 @@ async function uploadToCloudinary(
   const folder = "horology-house/watches";
   const publicId = randomUUID();
   const paramsToSign = `folder=${folder}&public_id=${publicId}&timestamp=${timestamp}${env.CLOUDINARY_API_SECRET}`;
-  const signature = createHash("sha1").update(paramsToSign).digest("hex");
+  // Cloudinary REST API natively accepts 64-char hex SHA-256 signatures.
+  const signature = createHash("sha256").update(paramsToSign).digest("hex");
 
   const form = new FormData();
   form.append("file", new Blob([new Uint8Array(buffer)], { type: mime }), `${publicId}.${ext}`);

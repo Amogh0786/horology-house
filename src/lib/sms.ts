@@ -32,7 +32,9 @@ export async function sendCodOtpSms(params: SendOtpMessageParams): Promise<{
       "COD OTP dispatched via local dev SMS stub",
     );
     if (env.NODE_ENV === "development") {
-      console.warn(`[DEV ONLY SMS STUB] ${maskPhoneNumber(params.phone)}: OTP=${params.otp}`);
+      const safePhone = maskPhoneNumber(params.phone).replace(/[\u0000-\u001F\u007F]/g, "");
+      const safeOtp = params.otp.replace(/[^0-9]/g, "");
+      console.warn("[DEV ONLY SMS STUB] %s: OTP=%s", safePhone, safeOtp);
     }
     return { provider: "console_dev", delivered: true };
   }
