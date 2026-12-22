@@ -70,7 +70,7 @@ export default async function AdminInventoryPage({
             href="/admin/catalog/new"
             className="inline-flex h-9 items-center rounded-sm bg-foreground px-4 text-[11px] font-medium tracking-[0.12em] text-background uppercase hover:opacity-90"
           >
-            Add Timepiece
+            + Add New Model
           </Link>
         </div>
       </div>

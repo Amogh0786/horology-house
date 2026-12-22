@@ -3,7 +3,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownRight, ArrowUpRight, Minus, Plus, SlidersHorizontal, X } from "lucide-react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Minus,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -113,19 +122,22 @@ export function AdminInventoryManager({
   const [dialogQty, setDialogQty] = useState("1");
   const [dialogNote, setDialogNote] = useState("");
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [removeDialogWatch, setRemoveDialogWatch] = useState<AdminInventoryItemDto | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!dialogWatch) {
+    if (!dialogWatch && !removeDialogWatch) {
       return;
     }
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setDialogWatch(null);
+        setRemoveDialogWatch(null);
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [dialogWatch]);
+  }, [dialogWatch, removeDialogWatch]);
 
   function applyFilters(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -252,6 +264,88 @@ export function AdminInventoryManager({
     });
     if (ok) {
       setDialogWatch(null);
+    }
+  }
+
+  async function toggleModelListing(watch: AdminInventoryItemDto): Promise<boolean> {
+    setBusyId(watch.id);
+    setFeedback(null);
+    setRemoveError(null);
+    const archiving = watch.isActive;
+    try {
+      const res = archiving
+        ? await fetch(`/api/admin/watches/${watch.id}`, { method: "DELETE" })
+        : await fetch(`/api/admin/watches/${watch.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ isActive: true }),
+          });
+
+      const json = (await res.json()) as {
+        watch?: {
+          id: string;
+          isActive: boolean;
+          stockQty: number;
+          sellingPricePaise: number;
+          mrpPaise: number;
+        };
+        error?: { message?: string };
+      };
+      if (!res.ok || !json.watch) {
+        const message =
+          json.error?.message ??
+          (archiving ? "Could not remove model." : "Could not restore model.");
+        setFeedback({ type: "err", message });
+        setRemoveError(message);
+        return false;
+      }
+
+      const nextIsActive = json.watch.isActive;
+      setItems((prev) => {
+        if (
+          (currentStatus === "active" && !nextIsActive) ||
+          (currentStatus === "archived" && nextIsActive)
+        ) {
+          return prev.filter((item) => item.id !== watch.id);
+        }
+        return prev.map((item) =>
+          item.id === watch.id ? { ...item, isActive: nextIsActive } : item,
+        );
+      });
+
+      const sign = nextIsActive ? 1 : -1;
+      const isLow = watch.stockQty >= 1 && watch.stockQty <= 2 ? 1 : 0;
+      const isOut = watch.stockQty === 0 ? 1 : 0;
+      setSummary((prev) => ({
+        ...prev,
+        totalUnits: Math.max(0, prev.totalUnits + sign * watch.stockQty),
+        totalSellingValuePaise: Math.max(
+          0,
+          prev.totalSellingValuePaise + sign * watch.stockQty * watch.sellingPricePaise,
+        ),
+        totalMrpValuePaise: Math.max(
+          0,
+          prev.totalMrpValuePaise + sign * watch.stockQty * watch.mrpPaise,
+        ),
+        lowStockCount: Math.max(0, prev.lowStockCount + sign * isLow),
+        outOfStockCount: Math.max(0, prev.outOfStockCount + sign * isOut),
+      }));
+
+      setFeedback({
+        type: "ok",
+        message: nextIsActive
+          ? `Restored ${watch.brand} ${watch.name} back to active inventory.`
+          : `Removed ${watch.brand} ${watch.name} from active inventory. Orders and stock history are preserved (restore anytime under Archived).`,
+      });
+      router.refresh();
+      return true;
+    } catch {
+      const message = "Network error while updating model listing.";
+      setFeedback({ type: "err", message });
+      setRemoveError(message);
+      return false;
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -397,6 +491,13 @@ export function AdminInventoryManager({
         <Button type="submit" size="sm" variant="outline">
           Filter
         </Button>
+        <Link
+          href="/admin/catalog/new"
+          className="inline-flex h-9 items-center gap-1.5 rounded-sm bg-foreground px-3.5 text-[11px] font-medium tracking-[0.12em] text-background uppercase hover:opacity-90"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          Add Model
+        </Link>
       </form>
 
       {feedback && (
@@ -428,7 +529,14 @@ export function AdminInventoryManager({
             {items.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">
-                  No timepieces matched your filter.
+                  No timepieces matched your filter.{" "}
+                  <Link
+                    href="/admin/catalog/new"
+                    className="text-foreground underline underline-offset-4"
+                  >
+                    Add a new model
+                  </Link>
+                  .
                 </td>
               </tr>
             ) : (
@@ -487,45 +595,75 @@ export function AdminInventoryManager({
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={isBusy || watch.stockQty < 1}
-                          onClick={() =>
-                            void submitAdjustment({
-                              watch,
-                              action: "IN_STORE_SALE",
-                              quantity: 1,
-                              note: "Quick −1 in-store sale",
-                            })
-                          }
-                          aria-label={`Record 1 in-store sale for ${watch.name}`}
-                        >
-                          <Minus className="h-3.5 w-3.5" aria-hidden="true" />1 Sale
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={isBusy}
-                          onClick={() => openAdjustDialog(watch, "RESTOCK")}
-                          aria-label={`Restock ${watch.name}`}
-                        >
-                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                          Restock
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={isBusy}
-                          onClick={() => openAdjustDialog(watch, "MANUAL_ADJUSTMENT")}
-                          aria-label={`Adjust stock count for ${watch.name}`}
-                        >
-                          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                          Set
-                        </Button>
+                        {watch.isActive ? (
+                          <>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={isBusy || watch.stockQty < 1}
+                              onClick={() =>
+                                void submitAdjustment({
+                                  watch,
+                                  action: "IN_STORE_SALE",
+                                  quantity: 1,
+                                  note: "Quick −1 in-store sale",
+                                })
+                              }
+                              aria-label={`Record 1 in-store sale for ${watch.name}`}
+                            >
+                              <Minus className="h-3.5 w-3.5" aria-hidden="true" />1 Sale
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={isBusy}
+                              onClick={() => openAdjustDialog(watch, "RESTOCK")}
+                              aria-label={`Restock ${watch.name}`}
+                            >
+                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              Restock
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={isBusy}
+                              onClick={() => openAdjustDialog(watch, "MANUAL_ADJUSTMENT")}
+                              aria-label={`Adjust stock count for ${watch.name}`}
+                            >
+                              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                              Set
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={isBusy}
+                              onClick={() => {
+                                setRemoveError(null);
+                                setRemoveDialogWatch(watch);
+                              }}
+                              aria-label={`Remove ${watch.name} from inventory`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Remove
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={isBusy}
+                            onClick={() => void toggleModelListing(watch)}
+                            aria-label={`Restore ${watch.name} to active inventory`}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                            Restore
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -768,6 +906,88 @@ export function AdminInventoryManager({
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Accessible Remove Model Confirmation Dialog */}
+      {removeDialogWatch && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-[#111111]/45"
+            aria-hidden="true"
+            onClick={() => setRemoveDialogWatch(null)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="remove-model-title"
+            className="relative z-10 w-full max-w-md rounded-sm border border-border bg-card p-6"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
+              <div>
+                <p className="text-[10px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
+                  {removeDialogWatch.brand} &middot; {removeDialogWatch.sku}
+                </p>
+                <h2
+                  id="remove-model-title"
+                  className="mt-1 font-serif text-xl font-normal text-foreground"
+                >
+                  Remove {removeDialogWatch.name}?
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRemoveDialogWatch(null)}
+                aria-label="Close remove model dialog"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-xs leading-relaxed text-muted-foreground">
+              <p>
+                This removes{" "}
+                <strong className="text-foreground">
+                  {removeDialogWatch.brand} {removeDialogWatch.name}
+                </strong>{" "}
+                from your live storefront and active inventory totals.
+              </p>
+              <p>
+                Historical orders, invoices, and stock movement logs are safely preserved. You can
+                restore this model anytime by switching the{" "}
+                <strong className="text-foreground">Listing</strong> filter to{" "}
+                <strong className="text-foreground">Archived</strong>.
+              </p>
+            </div>
+
+            {removeError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-sm border border-foreground/30 bg-muted px-3 py-2 text-xs text-foreground"
+              >
+                {removeError}
+              </p>
+            )}
+
+            <div className="mt-5 flex justify-end gap-2 border-t border-border pt-4">
+              <Button type="button" variant="outline" onClick={() => setRemoveDialogWatch(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={busyId === removeDialogWatch.id}
+                onClick={() => {
+                  void toggleModelListing(removeDialogWatch).then((ok) => {
+                    if (ok) {
+                      setRemoveDialogWatch(null);
+                    }
+                  });
+                }}
+              >
+                {busyId === removeDialogWatch.id ? "Removing..." : "Remove Model"}
+              </Button>
+            </div>
           </div>
         </div>
       )}
