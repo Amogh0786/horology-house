@@ -88,6 +88,7 @@ const serverEnvSchema = z.object({
 
   // Security & CORS
   CORS_ALLOWED_ORIGINS: emptyToUndefined(z.string().min(1)),
+  TRUST_CLOUDFLARE_HEADERS: booleanStringSchema.default(false),
 
   // Razorpay Payments (never prefix secrets with NEXT_PUBLIC_)
   RAZORPAY_KEY_ID: emptyToUndefined(z.string().min(1)),
@@ -140,6 +141,7 @@ export function parseEnv(source: Record<string, string | undefined>): AppEnv {
     ENABLE_COD: source.ENABLE_COD ?? "true",
     COD_MAX_PAISE: source.COD_MAX_PAISE,
     CORS_ALLOWED_ORIGINS: source.CORS_ALLOWED_ORIGINS,
+    TRUST_CLOUDFLARE_HEADERS: source.TRUST_CLOUDFLARE_HEADERS ?? "false",
     RAZORPAY_KEY_ID: source.RAZORPAY_KEY_ID,
     RAZORPAY_KEY_SECRET: source.RAZORPAY_KEY_SECRET,
     RAZORPAY_WEBHOOK_SECRET: source.RAZORPAY_WEBHOOK_SECRET,
