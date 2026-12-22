@@ -56,7 +56,7 @@ export function CartDrawer() {
   return (
     <div className="no-print fixed inset-0 z-50 flex justify-end">
       <div
-        className="fixed inset-0 bg-foreground/40 transition-opacity"
+        className="hh-backdrop-in fixed inset-0 bg-foreground/40"
         aria-hidden="true"
         onClick={closeCart}
       />
@@ -65,7 +65,7 @@ export function CartDrawer() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="cart-drawer-title"
-        className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-border bg-card"
+        className="hh-slide-in-right relative z-10 flex h-full w-full max-w-md flex-col border-l border-border bg-card"
       >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div>

@@ -245,8 +245,8 @@ export function SearchPopover({ onNavigate, variant = "desktop" }: SearchPopover
           aria-label="Search suggestions"
           className={
             variant === "mobile"
-              ? "absolute right-0 left-0 z-50 mt-1.5 max-h-[60vh] overflow-y-auto rounded-sm border border-border bg-card"
-              : "absolute right-0 z-50 mt-1.5 max-h-[70vh] w-[28rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-sm border border-border bg-card"
+              ? "hh-popover-in absolute right-0 left-0 z-50 mt-1.5 max-h-[60vh] overflow-y-auto rounded-sm border border-border bg-card"
+              : "hh-popover-in absolute right-0 z-50 mt-1.5 max-h-[70vh] w-[28rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-sm border border-border bg-card"
           }
         >
           {isLoading ? (
