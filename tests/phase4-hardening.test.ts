@@ -134,6 +134,12 @@ describe("Phase 4 Production Hardening", () => {
     expect(sanitizeMultilineText("Line 1\n<svg onload=alert(1)>x</svg>\nLine 2")).toBe(
       "Line 1\n\nLine 2",
     );
+    expect(sanitizePlainText("<scr<script>ipt>alert(1)</script>Omega")).not.toMatch(/<|script/i);
+    expect(sanitizePlainText("<!--<!--nested-->-->Seamaster")).not.toContain("<!--");
+    expect(sanitizePlainText("Safe prefix <script>alert(1)")).toBe("Safe prefix");
+    expect(sanitizeMultilineText("java<script></script>script:alert(1) Tudor")).toBe(
+      "alert(1) Tudor",
+    );
 
     const parsedAddr = addressInputSchema.parse({
       fullName: "<script>evil()</script>Priya Nair",
