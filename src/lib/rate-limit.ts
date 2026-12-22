@@ -94,7 +94,41 @@ let cachedRedis: Redis | null | undefined;
 let warnedMissingRedis = false;
 
 // Process-local sliding window fallback for local dev/CI when Upstash Redis is not configured.
-const memoryWindows = new Map<string, number[]>();
+interface MemoryWindowEntry {
+  timestamps: number[];
+  expiresAt: number;
+}
+
+const MAX_MEMORY_KEYS = 10_000;
+const MEMORY_PRUNE_INTERVAL_MS = 60_000;
+const memoryWindows = new Map<string, MemoryWindowEntry>();
+let lastMemoryPruneAt = 0;
+
+function pruneMemoryWindows(now: number, force = false): void {
+  if (!force && now - lastMemoryPruneAt < MEMORY_PRUNE_INTERVAL_MS && memoryWindows.size < MAX_MEMORY_KEYS) {
+    return;
+  }
+  lastMemoryPruneAt = now;
+
+  for (const [key, entry] of memoryWindows) {
+    if (entry.expiresAt <= now) {
+      memoryWindows.delete(key);
+    }
+  }
+
+  // Hard cap: evict oldest inserted keys if still above limit during a flood.
+  if (memoryWindows.size >= MAX_MEMORY_KEYS) {
+    const excess = memoryWindows.size - MAX_MEMORY_KEYS + 1;
+    let removed = 0;
+    for (const key of memoryWindows.keys()) {
+      memoryWindows.delete(key);
+      removed += 1;
+      if (removed >= excess) {
+        break;
+      }
+    }
+  }
+}
 
 function getRedis(): Redis | null {
   if (cachedRedis !== undefined) {
@@ -133,12 +167,16 @@ function checkMemoryWindow(bucket: RateLimitBucket, key: string): RateLimitResul
   const windowMs = config.windowSeconds * 1000;
   const windowStart = now - windowMs;
   const fullKey = `${bucket}:${key}`;
-  const recent = (memoryWindows.get(fullKey) ?? []).filter((ts) => ts > windowStart);
+
+  pruneMemoryWindows(now);
+
+  const existing = memoryWindows.get(fullKey);
+  const recent = (existing?.timestamps ?? []).filter((ts) => ts > windowStart);
 
   if (recent.length >= config.requests) {
-    memoryWindows.set(fullKey, recent);
     const oldest = recent[0] ?? now;
     const resetAt = oldest + windowMs;
+    memoryWindows.set(fullKey, { timestamps: recent, expiresAt: resetAt });
     const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - now) / 1000));
     return {
       allowed: false,
@@ -149,10 +187,17 @@ function checkMemoryWindow(bucket: RateLimitBucket, key: string): RateLimitResul
     };
   }
 
+  // Refresh insertion order on active keys so oldest-key eviction drops truly inactive entries.
+  if (existing) {
+    memoryWindows.delete(fullKey);
+  } else if (memoryWindows.size >= MAX_MEMORY_KEYS) {
+    pruneMemoryWindows(now, true);
+  }
+
   recent.push(now);
-  memoryWindows.set(fullKey, recent);
   const oldest = recent[0] ?? now;
   const resetAt = oldest + windowMs;
+  memoryWindows.set(fullKey, { timestamps: recent, expiresAt: now + windowMs });
 
   return {
     allowed: true,
@@ -222,23 +267,44 @@ export function buildRateLimitHeaders(result: RateLimitResult): Record<string, s
   };
 }
 
-export function extractClientIp(headers: Headers): string {
-  // Only trust CF-Connecting-IP when origin accepts traffic strictly from Cloudflare (see docs/TRAFFIC_AND_CDN.md).
-  const cfIp = headers.get("cf-connecting-ip")?.trim();
-  if (cfIp) {
-    return cfIp;
+const VALID_IP_CANDIDATE = /^[0-9a-fA-F:.]{3,45}$/;
+
+function sanitizeIpCandidate(raw: string | null | undefined): string | null {
+  if (!raw) {
+    return null;
   }
+  const trimmed = raw.trim();
+  return VALID_IP_CANDIDATE.test(trimmed) ? trimmed : null;
+}
+
+export function extractClientIp(headers: Headers): string {
+  // Only trust CF-Connecting-IP when explicitly configured behind Cloudflare origin lock-down.
+  if (env.TRUST_CLOUDFLARE_HEADERS) {
+    const cfIp = sanitizeIpCandidate(headers.get("cf-connecting-ip"));
+    if (cfIp) {
+      return cfIp;
+    }
+  }
+
+  // Platform-set on Vercel edge; prevents clients from spoofing CF-Connecting-IP or arbitrary hops.
+  const vercelIp = sanitizeIpCandidate(headers.get("x-vercel-forwarded-for")?.split(",")[0]);
+  if (vercelIp) {
+    return vercelIp;
+  }
+
   const forwarded = headers.get("x-forwarded-for");
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
+    const first = sanitizeIpCandidate(forwarded.split(",")[0]);
     if (first) {
       return first;
     }
   }
-  return headers.get("x-real-ip")?.trim() || "local";
+
+  return sanitizeIpCandidate(headers.get("x-real-ip")) ?? "local";
 }
 
 export function resetMemoryRateLimitsForTest(): void {
   memoryWindows.clear();
+  lastMemoryPruneAt = 0;
   warnedMissingRedis = false;
 }
