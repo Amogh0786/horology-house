@@ -105,7 +105,11 @@ const memoryWindows = new Map<string, MemoryWindowEntry>();
 let lastMemoryPruneAt = 0;
 
 function pruneMemoryWindows(now: number, force = false): void {
-  if (!force && now - lastMemoryPruneAt < MEMORY_PRUNE_INTERVAL_MS && memoryWindows.size < MAX_MEMORY_KEYS) {
+  if (
+    !force &&
+    now - lastMemoryPruneAt < MEMORY_PRUNE_INTERVAL_MS &&
+    memoryWindows.size < MAX_MEMORY_KEYS
+  ) {
     return;
   }
   lastMemoryPruneAt = now;

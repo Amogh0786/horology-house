@@ -9,25 +9,25 @@ Status: **Open (Pending Fix)**
 
 ## Summary Table
 
-| # | Severity | Area | Issue | Status |
-| --- | --- | --- | --- | --- |
-| 1 | High | Security / Rate Limiting | Spoofable `CF-Connecting-IP` header bypasses IP rate limits on non-Cloudflare hosts (e.g. Vercel) | **Fixed** |
-| 2 | High | Stability / DoS | Unbounded `memoryWindows` Map in fallback rate limiter leaks memory under unique IPs | **Fixed** |
-| 3 | High | Security / Admin MFA | TOTP codes lack single-use replay protection within the 90s validity window | Planned |
-| 4 | High | Payments / Reliability | Orphaned pending order & poisoned `Idempotency-Key` if `razorpayClient.orders.create()` fails | Planned |
-| 5 | High | Payments / Schema | Partial refunds unconditionally mark orders `REFUNDED`; single `@unique razorpayRefundId` collides on multiple partial refunds | Planned |
-| 6 | Medium | Concurrency / Admin | `adminMarkCodPaidTx()` lacks atomic `paymentStatus: "UNPAID"` guard (duplicate `PaymentEvent` race) | Planned |
-| 7 | Medium | Concurrency / Admin | `adminUpdateOrderStatusTx()` lacks atomic `orderStatus` guard; cancelling a `PAID` order doesn't flag refund; `RETURNED` doesn't restore stock | Planned |
-| 8 | Medium | Data Integrity | `recordCapturedStockShortageTx()` overwrites customer delivery notes instead of appending | Planned |
-| 9 | Medium | Reliability / External APIs | Missing `AbortSignal.timeout()` & `encodeURIComponent()` in Cloudinary, UploadThing, MSG91, and Twilio `fetch()` calls | Planned |
-| 10 | Medium | DoS / Uploads | `POST /api/admin/uploads` buffers entire `formData()` before checking `file.size` | Planned |
-| 11 | Medium | Reliability / Auth | `src/auth.ts` swallows all `assertRateLimit()` errors (including Redis outages) as invalid login | Planned |
-| 12 | Low | Security / Crypto | `getMfaEncryptionKey()` falls back to deriving from `AUTH_SECRET` (rotating breaks MFA decryption) | Planned |
-| 13 | Low | Security / Admin MFA | `initiateAdminMfaEnrollment()` allows unverified, already-enrolled admins to generate setup tokens | Planned |
-| 14 | Low | Code Hygiene | Redundant `timingSafeEqual(Buffer.from("ok"), Buffer.from("ok"))` in `verifyCodVerificationOtp()` | Planned |
-| 15 | Low | Security / CSP | Production CSP includes `script-src 'unsafe-inline'` instead of nonce-based CSP | Planned |
-| 16 | Low | Input Sanitization | `DANGEROUS_BLOCKS` regex only strips paired tags, leaving text inside unclosed `<script>` tags | Planned |
-| 17 | Low | UX / Registration | Duplicate phone during signup throws generic Prisma `P2002` error instead of explicit `ConflictError` | Planned |
+| #   | Severity | Area                        | Issue                                                                                                                                          | Status    |
+| --- | -------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 1   | High     | Security / Rate Limiting    | Spoofable `CF-Connecting-IP` header bypasses IP rate limits on non-Cloudflare hosts (e.g. Vercel)                                              | **Fixed** |
+| 2   | High     | Stability / DoS             | Unbounded `memoryWindows` Map in fallback rate limiter leaks memory under unique IPs                                                           | **Fixed** |
+| 3   | High     | Security / Admin MFA        | TOTP codes lack single-use replay protection within the 90s validity window                                                                    | Planned   |
+| 4   | High     | Payments / Reliability      | Orphaned pending order & poisoned `Idempotency-Key` if `razorpayClient.orders.create()` fails                                                  | Planned   |
+| 5   | High     | Payments / Schema           | Partial refunds unconditionally mark orders `REFUNDED`; single `@unique razorpayRefundId` collides on multiple partial refunds                 | Planned   |
+| 6   | Medium   | Concurrency / Admin         | `adminMarkCodPaidTx()` lacks atomic `paymentStatus: "UNPAID"` guard (duplicate `PaymentEvent` race)                                            | Planned   |
+| 7   | Medium   | Concurrency / Admin         | `adminUpdateOrderStatusTx()` lacks atomic `orderStatus` guard; cancelling a `PAID` order doesn't flag refund; `RETURNED` doesn't restore stock | Planned   |
+| 8   | Medium   | Data Integrity              | `recordCapturedStockShortageTx()` overwrites customer delivery notes instead of appending                                                      | Planned   |
+| 9   | Medium   | Reliability / External APIs | Missing `AbortSignal.timeout()` & `encodeURIComponent()` in Cloudinary, UploadThing, MSG91, and Twilio `fetch()` calls                         | Planned   |
+| 10  | Medium   | DoS / Uploads               | `POST /api/admin/uploads` buffers entire `formData()` before checking `file.size`                                                              | Planned   |
+| 11  | Medium   | Reliability / Auth          | `src/auth.ts` swallows all `assertRateLimit()` errors (including Redis outages) as invalid login                                               | Planned   |
+| 12  | Low      | Security / Crypto           | `getMfaEncryptionKey()` falls back to deriving from `AUTH_SECRET` (rotating breaks MFA decryption)                                             | Planned   |
+| 13  | Low      | Security / Admin MFA        | `initiateAdminMfaEnrollment()` allows unverified, already-enrolled admins to generate setup tokens                                             | Planned   |
+| 14  | Low      | Code Hygiene                | Redundant `timingSafeEqual(Buffer.from("ok"), Buffer.from("ok"))` in `verifyCodVerificationOtp()`                                              | Planned   |
+| 15  | Low      | Security / CSP              | Production CSP includes `script-src 'unsafe-inline'` instead of nonce-based CSP                                                                | Planned   |
+| 16  | Low      | Input Sanitization          | `DANGEROUS_BLOCKS` regex only strips paired tags, leaving text inside unclosed `<script>` tags                                                 | Planned   |
+| 17  | Low      | UX / Registration           | Duplicate phone during signup throws generic Prisma `P2002` error instead of explicit `ConflictError`                                          | Planned   |
 
 ---
 
