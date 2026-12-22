@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Boxes,
   LayoutDashboard,
   Menu,
   Package,
@@ -17,7 +18,8 @@ import { SignOutButton } from "@/components/store/sign-out-button";
 
 const ADMIN_NAV = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard, exact: true },
-  { label: "Catalog", href: "/admin/catalog", icon: Package, exact: false },
+  { label: "Catalog & Prices", href: "/admin/catalog", icon: Package, exact: false },
+  { label: "Inventory Tracker", href: "/admin/inventory", icon: Boxes, exact: false },
   { label: "Orders & Payments", href: "/admin/orders", icon: ReceiptText, exact: false },
   { label: "Customers", href: "/admin/customers", icon: Users, exact: false },
 ] as const;

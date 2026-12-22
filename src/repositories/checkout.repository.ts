@@ -226,6 +226,23 @@ export async function confirmCapturedPaymentTx(params: {
       if (updated.count !== 1) {
         throw new InsufficientStockError(item.watchId, item.skuSnapshot);
       }
+      const after = await tx.watch.findUnique({
+        where: { id: item.watchId },
+        select: { stockQty: true },
+      });
+      const newQty = after?.stockQty ?? 0;
+      await tx.stockMovement.create({
+        data: {
+          watchId: item.watchId,
+          orderId: current.id,
+          actorUserId: params.userId,
+          reason: "ONLINE_ORDER",
+          deltaQty: -item.quantity,
+          previousQty: newQty + item.quantity,
+          newQty,
+          note: `Order ${current.orderNumber} paid online`,
+        },
+      });
     }
 
     await tx.paymentEvent.create({
@@ -441,6 +458,7 @@ export async function placeCodOrderTx(params: {
     }
 
     // Atomically reserve/decrement stock for every item.
+    const decrements: { watchId: string; quantity: number; newQty: number }[] = [];
     for (const item of params.items) {
       const updated = await tx.watch.updateMany({
         where: {
@@ -455,6 +473,15 @@ export async function placeCodOrderTx(params: {
       if (updated.count !== 1) {
         throw new InsufficientStockError(item.watchId, item.skuSnapshot);
       }
+      const after = await tx.watch.findUnique({
+        where: { id: item.watchId },
+        select: { stockQty: true },
+      });
+      decrements.push({
+        watchId: item.watchId,
+        quantity: item.quantity,
+        newQty: after?.stockQty ?? 0,
+      });
     }
 
     const order = await tx.order.create({
@@ -495,6 +522,21 @@ export async function placeCodOrderTx(params: {
       where: { id: params.otpVerificationId },
       data: { orderId: order.id },
     });
+
+    if (decrements.length > 0) {
+      await tx.stockMovement.createMany({
+        data: decrements.map((d) => ({
+          watchId: d.watchId,
+          orderId: order.id,
+          actorUserId: params.userId,
+          reason: "COD_ORDER" as const,
+          deltaQty: -d.quantity,
+          previousQty: d.newQty + d.quantity,
+          newQty: d.newQty,
+          note: `COD order ${order.orderNumber} confirmed`,
+        })),
+      });
+    }
 
     const cart = await tx.cart.findUnique({
       where: { userId: params.userId },

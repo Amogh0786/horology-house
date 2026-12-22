@@ -71,6 +71,16 @@ enum OtpPurpose {
   COD_CONFIRMATION
 }
 
+enum StockMovementReason {
+  ONLINE_ORDER
+  COD_ORDER
+  ORDER_CANCELLED_RESTOCK
+  IN_STORE_SALE
+  RESTOCK
+  MANUAL_ADJUSTMENT
+  INITIAL_CATALOG
+}
+
 model User {
   id                 String            @id @default(uuid()) @db.Uuid
   email              String            @unique
@@ -88,6 +98,7 @@ model User {
   cart               Cart?
   orders             Order[]
   otpVerifications   OtpVerification[]
+  stockMovements     StockMovement[]
 
   @@index([role])
   @@index([phone])
@@ -125,6 +136,7 @@ model Watch {
   images            WatchImage[]
   cartItems         CartItem[]
   orderItems        OrderItem[]
+  stockMovements    StockMovement[]
 
   @@index([brand, isActive])
   @@index([movement, isActive])
@@ -236,6 +248,7 @@ model Order {
   items                   OrderItem[]
   paymentEvents           PaymentEvent[]
   otpVerifications        OtpVerification[]
+  stockMovements          StockMovement[]
 
   @@index([userId, createdAt])
   @@index([orderStatus, createdAt])
@@ -303,4 +316,27 @@ model OtpVerification {
   @@index([phone, purpose, createdAt])
   @@index([orderId])
   @@map("otp_verifications")
+}
+
+model StockMovement {
+  id          String              @id @default(uuid()) @db.Uuid
+  watchId     String              @map("watch_id") @db.Uuid
+  orderId     String?             @map("order_id") @db.Uuid
+  actorUserId String?             @map("actor_user_id") @db.Uuid
+  reason      StockMovementReason
+  deltaQty    Int                 @map("delta_qty")
+  previousQty Int                 @map("previous_qty")
+  newQty      Int                 @map("new_qty")
+  note        String?             @db.VarChar(240)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  watch       Watch               @relation(fields: [watchId], references: [id], onDelete: Cascade)
+  order       Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  actor       User?               @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([watchId, createdAt])
+  @@index([reason, createdAt])
+  @@index([orderId])
+  @@index([createdAt])
+  @@map("stock_movements")
 }

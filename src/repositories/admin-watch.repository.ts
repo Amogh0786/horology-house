@@ -71,38 +71,83 @@ export async function adminFindWatchById(id: string) {
   });
 }
 
-export async function adminCreateWatch(input: AdminCreateWatchInput) {
+export async function adminCreateWatch(input: AdminCreateWatchInput, actorUserId?: string) {
   const { initialImageUrl, initialImageAlt, caseSizeMm, ...rest } = input;
-  return prisma.watch.create({
-    data: {
-      ...rest,
-      caseSizeMm: caseSizeMm.toFixed(1),
-      ...(initialImageUrl
-        ? {
-            images: {
-              create: {
-                url: initialImageUrl,
-                altText: initialImageAlt ?? `${rest.brand} ${rest.name}`,
-                sortOrder: 0,
-                isPrimary: true,
+  return prisma.$transaction(async (tx) => {
+    const created = await tx.watch.create({
+      data: {
+        ...rest,
+        caseSizeMm: caseSizeMm.toFixed(1),
+        ...(initialImageUrl
+          ? {
+              images: {
+                create: {
+                  url: initialImageUrl,
+                  altText: initialImageAlt ?? `${rest.brand} ${rest.name}`,
+                  sortOrder: 0,
+                  isPrimary: true,
+                },
               },
-            },
-          }
-        : {}),
-    },
-    include: watchInclude,
+            }
+          : {}),
+      },
+      include: watchInclude,
+    });
+
+    if (created.stockQty > 0) {
+      await tx.stockMovement.create({
+        data: {
+          watchId: created.id,
+          actorUserId: actorUserId ?? null,
+          reason: "INITIAL_CATALOG",
+          deltaQty: created.stockQty,
+          previousQty: 0,
+          newQty: created.stockQty,
+          note: "Initial stock on catalog creation",
+        },
+      });
+    }
+
+    return created;
   });
 }
 
-export async function adminUpdateWatch(id: string, input: AdminUpdateWatchInput) {
+export async function adminUpdateWatch(
+  id: string,
+  input: AdminUpdateWatchInput,
+  actorUserId?: string,
+) {
   const { caseSizeMm, ...rest } = input;
-  return prisma.watch.update({
-    where: { id },
-    data: {
-      ...rest,
-      ...(caseSizeMm !== undefined ? { caseSizeMm: caseSizeMm.toFixed(1) } : {}),
-    },
-    include: watchInclude,
+  return prisma.$transaction(async (tx) => {
+    const previous =
+      input.stockQty !== undefined
+        ? await tx.watch.findUnique({ where: { id }, select: { stockQty: true } })
+        : null;
+
+    const updated = await tx.watch.update({
+      where: { id },
+      data: {
+        ...rest,
+        ...(caseSizeMm !== undefined ? { caseSizeMm: caseSizeMm.toFixed(1) } : {}),
+      },
+      include: watchInclude,
+    });
+
+    if (previous && previous.stockQty !== updated.stockQty) {
+      await tx.stockMovement.create({
+        data: {
+          watchId: updated.id,
+          actorUserId: actorUserId ?? null,
+          reason: "MANUAL_ADJUSTMENT",
+          deltaQty: updated.stockQty - previous.stockQty,
+          previousQty: previous.stockQty,
+          newQty: updated.stockQty,
+          note: "Updated via Catalog Manager",
+        },
+      });
+    }
+
+    return updated;
   });
 }
 

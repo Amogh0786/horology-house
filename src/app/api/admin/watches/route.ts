@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
       setUserId(admin.userId);
       const body: unknown = await request.json();
       const input = adminCreateWatchSchema.parse(body);
-      const watch = await createWatchForAdmin(input);
+      const watch = await createWatchForAdmin(input, admin.userId);
 
       return NextResponse.json(
         { watch },

@@ -19,6 +19,15 @@ export type PaymentMethodKey = "ONLINE" | "COD";
 export type PaymentStatusKey =
   "UNPAID" | "PENDING" | "PAID" | "FAILED" | "REFUND_INITIATED" | "REFUNDED";
 
+export type StockMovementReasonKey =
+  | "ONLINE_ORDER"
+  | "COD_ORDER"
+  | "ORDER_CANCELLED_RESTOCK"
+  | "IN_STORE_SALE"
+  | "RESTOCK"
+  | "MANUAL_ADJUSTMENT"
+  | "INITIAL_CATALOG";
+
 export type WatchCategorySlug = "dress" | "dive" | "chronograph" | "pilot";
 
 export type WatchSortKey = "featured" | "price_asc" | "price_desc" | "newest";
@@ -79,6 +88,16 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentStatusKey, string> = {
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethodKey, string> = {
   ONLINE: "Online Payment (UPI / Card / Netbanking)",
   COD: "Cash on Delivery",
+};
+
+export const STOCK_MOVEMENT_REASON_LABELS: Record<StockMovementReasonKey, string> = {
+  ONLINE_ORDER: "Online Order",
+  COD_ORDER: "COD Order",
+  ORDER_CANCELLED_RESTOCK: "Order Cancelled",
+  IN_STORE_SALE: "In-Store Sale",
+  RESTOCK: "Restock",
+  MANUAL_ADJUSTMENT: "Manual Count",
+  INITIAL_CATALOG: "Initial Stock",
 };
 
 export const SORT_OPTIONS: readonly { value: WatchSortKey; label: string }[] = [
